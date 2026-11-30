@@ -1,0 +1,6 @@
+{
+    "model_id": "yolo11n_se",
+    "confidence": 0.21,
+    "iou": 0.28,
+    "max_det": 100
+}

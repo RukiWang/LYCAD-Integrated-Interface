@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>LYCAD Chest X-ray Detector</title>
+  <link rel="stylesheet" href="/static/style.css?v=phase02-1" />
+  <link rel="stylesheet" href="/static/theme.css?v=phase02-1">
+</head>
+<body class="lycad-doctor">
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+        <div>
+          <strong>LYCAD</strong>
+          <small><span class="nav-zh">胸腔影像分析</span><span class="nav-en">X-ray analysis</span></small>
+        </div>
+      </div>
+      <nav class="lycad-nav" aria-label="LYCAD 工作區"><a href="/" aria-current="page"><span class="nav-zh">醫師端</span><span class="nav-en">Doctor</span></a><a href="/engineer" target="_blank" rel="noopener" title="在新分頁開啟"><span class="nav-zh">工程師端</span><span class="nav-en">Engineer</span></a></nav>
+      <label class="search-box" for="searchInput">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m21 21-4.35-4.35m1.35-5.65a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z"></path></svg>
+        <input id="searchInput" data-i18n-placeholder="searchPlaceholder" placeholder="搜尋本次工作階段 ID..." type="search" autocomplete="off" />
+        <div class="search-suggestions" id="searchSuggestions" role="listbox" aria-label="患者 ID 搜尋提示"></div>
+      </label>
+      <div class="top-actions">
+        <div class="service-dot"></div>
+        <span data-i18n="serviceNormal">AI 服務正常</span>
+        <button class="icon-btn" id="notificationBtn" title="通知" type="button" aria-label="notifications">
+          <svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 7h18s-3 0-3-7"></path><path d="M13.7 21a2 2 0 0 1-3.4 0"></path></svg>
+          <i class="notice-dot" id="noticeDot"></i>
+        </button>
+        <button class="icon-btn" id="themeToggle" title="切換明暗模式" type="button" aria-label="theme">
+          <svg viewBox="0 0 24 24"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"></path></svg>
+        </button>
+        <button class="icon-btn" id="settingsBtn" title="設定" type="button" aria-label="settings">
+          <svg viewBox="0 0 24 24"><path d="M12 15.5A3.5 3.5 0 1 0 12 8a3.5 3.5 0 0 0 0 7.5Z"></path><path d="M19.4 15a1.6 1.6 0 0 0 .32 1.76l.06.06a1.94 1.94 0 0 1-2.74 2.74l-.06-.06a1.6 1.6 0 0 0-1.76-.32 1.6 1.6 0 0 0-.97 1.47v.17a1.94 1.94 0 0 1-3.88 0v-.09A1.6 1.6 0 0 0 9.4 19.2a1.6 1.6 0 0 0-1.76.32l-.06.06a1.94 1.94 0 0 1-2.74-2.74l.06-.06A1.6 1.6 0 0 0 5.22 15a1.6 1.6 0 0 0-1.47-.97h-.17a1.94 1.94 0 0 1 0-3.88h.09A1.6 1.6 0 0 0 5.2 9.18a1.6 1.6 0 0 0-.32-1.76l-.06-.06a1.94 1.94 0 0 1 2.74-2.74l.06.06A1.6 1.6 0 0 0 9.38 5a1.6 1.6 0 0 0 .97-1.47v-.17a1.94 1.94 0 0 1 3.88 0v.09A1.6 1.6 0 0 0 15.2 5a1.6 1.6 0 0 0 1.76-.32l.06-.06a1.94 1.94 0 0 1 2.74 2.74l-.06.06A1.6 1.6 0 0 0 19.38 9c.64.25 1.06.86 1.06 1.55v.17a1.94 1.94 0 0 1 0 3.88h-.09A1.6 1.6 0 0 0 19.4 15Z"></path></svg>
+        </button>
+        <div class="doctor-badge" id="doctorBadge" title="醫師頭像">林</div>
+        <button class="doctor-name-btn" id="doctorProfileBtn" title="點擊可修改醫師名字" type="button">林醫師</button>
+        <button class="icon-btn" id="logoutBtn" title="登出" type="button" aria-label="logout">
+          <svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><path d="M16 17l5-5-5-5"></path><path d="M21 12H9"></path></svg>
+        </button>
+      </div>
+    </header>
+
+    <button class="sidebar-restore-btn" id="sidebarRestoreBtn" type="button" aria-label="展開左側患者欄" title="展開左側患者欄">☰</button>
+
+
+    <main class="dashboard">
+      <section class="stats-strip" aria-label="stats">
+        <article class="stat-card accent-teal"><span data-i18n="todayScan">本日 影像檔</span><strong id="statScans">--</strong><em data-i18n="filesUnit">件</em></article>
+        <article class="stat-card accent-pink"><span data-i18n="abnormalDetected">異常偵測</span><strong id="statAbnormal">--</strong><em data-i18n="filesUnit">件</em></article>
+        <article class="stat-card accent-yellow"><span data-i18n="needsReview">需複查標註</span><strong id="statAttention">--</strong><em data-i18n="filesUnit">件</em></article>
+        <article class="stat-card accent-teal"><span data-i18n="avgConfidence">平均信賴度</span><strong id="statConf">--</strong><em>%</em></article>
+      </section>
+
+      <aside class="left-panel panel">
+        <div class="section-head"><h2 data-i18n="patientInfo">患者資訊</h2><button class="text-icon sidebar-toggle" id="sidebarToggle" type="button" aria-label="收合左側患者欄" title="收合左側患者欄">☰</button></div>
+        <article class="patient-card">
+          <div class="patient-top">
+            <div class="avatar"><svg viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z"></path><path d="M4 21a8 8 0 0 1 16 0"></path></svg></div>
+            <div><h3 id="patientName">尚未上傳</h3><p id="patientId">--</p></div>
+            <span class="pill" id="patientSex">--</span>
+          </div>
+          <div class="patient-grid">
+            <div><span data-i18n="age">年齡</span><strong id="patientAge">--</strong></div>
+            <div><span data-i18n="birthDate">出生日期</span><strong id="patientBirth">--</strong></div>
+            <div><span data-i18n="modality">影像格式</span><strong id="patientModality">影像檔</strong></div>
+            <div><span data-i18n="resolution">解析度</span><strong id="patientResolution">--</strong></div>
+            <div><span data-i18n="attendingDoctor">主治醫師</span><strong id="attendingDoctor">林醫師</strong></div>
+            <div><span data-i18n="source">轉介來源</span><strong id="referralSource">請先上傳 影像檔 檔</strong></div>
+          </div>
+        </article>
+
+        <div class="scan-head"><span data-i18n="scanHistory">掃描歷史</span><span><b id="historyCount">0</b> <span data-i18n="records">筆</span></span></div>
+        <div class="scan-list" id="scanList"></div>
+      </aside>
+
+      <section class="viewer-panel panel">
+        <div class="viewer-toolbar">
+          <div class="study-title"><span class="pulse-line">⌁</span><strong id="studyTitle" data-i18n="studyTitle">後前位 X 光（PA）</strong><span class="status-chip" data-i18n="reviewNeeded">待分析</span></div>
+          <div class="controls">
+            <button class="mini-control" id="zoomOut" type="button">−</button><span id="zoomText">100%</span><button class="mini-control" id="zoomIn" type="button">＋</button>
+            <label class="range-control"><span data-i18n="brightness">亮度</span><input id="brightnessRange" type="range" min="0" max="100" value="50" /><b class="range-value" id="brightnessValue">50</b></label>
+            <label class="range-control"><span data-i18n="contrast">對比</span><input id="contrastRange" type="range" min="0" max="100" value="50" /><b class="range-value" id="contrastValue">50</b></label>
+            <label class="upload-btn" for="imageInput"><svg viewBox="0 0 24 24"><path d="M12 3v12"></path><path d="m7 8 5-5 5 5"></path><path d="M5 21h14"></path></svg><span data-i18n="uploadDicom">上傳檔案</span></label>
+            <input id="imageInput" type="file" accept=".png,.jpg,.jpeg,image/png,image/jpeg" hidden />
+            <button class="primary-btn" id="rerunBtn" type="button"><span>↻</span><span data-i18n="rerun">重新分析</span></button>
+            
+            
+            
+          </div>
+        </div>
+        <div class="bbox-edit-guide" id="bboxEditGuide" data-i18n="bboxEditGuide">開啟 BBox 編輯後，可拖拉方框或拖曳角點調整大小。</div>
+
+        <div class="xray-stage empty-state" id="xrayStage">
+          <div class="image-wrap" id="imageWrap">
+            <img id="xrayImage" alt="影像檔 chest x-ray preview" />
+            <div class="bbox-layer" id="bboxLayer"></div>
+          </div>
+          <label class="drop-hint" for="imageInput">
+            <strong data-i18n="uploadDicom">上傳檔案</strong>
+            <span data-i18n="dicomHint">僅支援 PNG / JPG / JPEG；上傳後會呼叫後端 YOLO 模型產生候選框</span>
+          </label>
+          <div class="image-footer"><span id="footerView">尚未上傳影像</span><span id="footerDate">--</span><span id="footerSize">--</span></div>
+        </div>
+      </section>
+
+      <aside class="right-panel panel">
+        <article class="score-card">
+          <div class="score-head"><span data-i18n="aiResult">AI 分析結果</span><span class="version">LYCAD v2.4.1</span></div>
+          <div class="score-row"><strong id="scoreNumber">--</strong><span>/ 100 <b data-i18n="abnormalScore">異常分數</b></span></div>
+          <div class="score-bar"><i id="scoreBar" style="width:0%"></i></div>
+          <p class="risk-line"><span id="highCount">0</span> <span data-i18n="highRisk">高度異常</span>　<span id="reviewCount">0</span> <span data-i18n="reviewNotice">需注意</span></p>
+        </article>
+
+        <h2 class="block-title" data-i18n="detectedAbnormalities">偵測到的異常</h2>
+        <div id="abnormalList" class="abnormal-list"></div>
+
+        <article class="impression-card">
+          <h3 data-i18n="radiologyImpression">影像學印象</h3>
+          <p id="impressionText"></p>
+          <div class="report-actions"><button class="primary-btn" type="button" id="confirmReport" data-i18n="generateReport">生成報告</button><button class="ghost-btn" type="button" id="editReport" data-i18n="editReport">編輯報告</button></div>
+        </article>
+      </aside>
+    </main>
+  </div>
+
+  <div class="modal" id="settingsModal" aria-hidden="true">
+    <div class="modal-card small">
+      <div class="modal-head"><h3 data-i18n="settings">設定</h3><button class="close-btn" data-close="settingsModal" type="button">×</button></div>
+      <label class="form-row"><span data-i18n="interfaceLanguage">介面語言</span><select id="languageSelect"><option value="zh">中文</option><option value="en">English</option></select></label>
+    </div>
+  </div>
+
+  <div class="modal" id="notificationModal" aria-hidden="true">
+    <div class="modal-card small">
+      <div class="modal-head"><h3 data-i18n="notifications">通知中心</h3><button class="close-btn" data-close="notificationModal" type="button">×</button></div>
+      <p id="notificationText">尚未上傳 影像檔 檔。</p>
+    </div>
+  </div>
+
+  <div class="modal modal-report" id="reportModal" aria-hidden="true">
+    <div class="modal-card report-modal-card">
+      <div class="modal-head sticky-head">
+        <h3 data-i18n="reportCenter">AI 病症結果預測報告</h3>
+        <div class="report-top-actions">
+          <button class="ghost-btn" type="button" id="reportSaveBtn" data-i18n="saveReport">儲存</button>
+          <button class="ghost-btn" type="button" id="reportDownloadBtn" data-i18n="downloadReport">下載</button>
+          <button class="primary-btn" type="button" id="reportPrintBtn" data-i18n="printReport">列印</button>
+          <button class="close-btn" data-close="reportModal" type="button">×</button>
+        </div>
+      </div>
+      <div class="report-workspace">
+        <section class="report-editor">
+          <div class="editor-intro">
+            <h4 data-i18n="reportEditor">報告編輯</h4>
+            <p data-i18n="reportEditorHint">系統會依上傳 影像檔 與偵測結果自動生成 A4 預測報告，醫師可再編輯、儲存、下載與列印。</p>
+          </div>
+          <label class="form-row"><span data-i18n="reportTitleLabel">報告標題</span><input id="reportTitleInput" type="text" /></label>
+          <label class="form-row"><span data-i18n="reportExamLabel">檢查名稱</span><input id="reportExamInput" type="text" /></label>
+          <label class="form-row"><span data-i18n="reportSummaryLabel">摘要</span><textarea id="reportSummaryInput" rows="3"></textarea></label>
+          <label class="form-row"><span data-i18n="reportFindingsLabel">AI 偵測重點</span><textarea id="reportFindingsInput" rows="7"></textarea></label>
+          <label class="form-row"><span data-i18n="reportRecommendationLabel">建議</span><textarea id="reportRecommendationInput" rows="4"></textarea></label>
+          <label class="form-row"><span data-i18n="reportDoctorLabel">簽署醫師</span><input id="reportDoctorInput" type="text" /></label>
+          <div class="form-row signature-editor-row">
+            <span data-i18n="signatureLabel">醫師簽名</span>
+            <div class="signature-pad-wrap">
+              <canvas id="signaturePad" width="520" height="180"></canvas>
+              <div class="signature-actions">
+                <button class="ghost-btn" type="button" id="uploadSignatureBtn" data-i18n="uploadSignatureFile">上傳簽名檔</button>
+                <button class="ghost-btn" type="button" id="clearSignatureBtn" data-i18n="clearSignature">清除簽名</button>
+                <input id="signatureFileInput" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden />
+              </div>
+            </div>
+          </div>
+          <label class="form-row"><span data-i18n="reportNoteLabel">附註</span><textarea id="reportNoteInput" rows="3"></textarea></label>
+          <div class="form-row report-media-row">
+            <span data-i18n="reportPhotoTools">報告照片</span>
+            <div class="report-photo-tools">
+              <label class="report-photo-scale-row" for="reportPhotoScaleInput">
+                <strong data-i18n="reportPhotoSize">照片大小</strong>
+                <input id="reportPhotoScaleInput" type="range" min="60" max="150" step="5" value="100" />
+                <em id="reportPhotoScaleValue">100%</em>
+              </label>
+              <p class="report-photo-hint" data-i18n="reportPhotoHint">點選右側報告中的照片後，可手動調整大小。</p>
+            </div>
+          </div>
+          <div class="editor-bottom-actions">
+          </div>
+        </section>
+
+        <section class="report-preview-shell">
+          <div class="report-pages" id="reportPreview">
+            <div class="a4-page report-page report-page-one">
+            <div class="report-preview-header">
+              <div class="report-header-left">
+                <div class="report-hospital-brand">
+                  <div class="hospital-logo" aria-hidden="true">
+                    <svg viewBox="0 0 64 64"><rect x="4" y="4" width="56" height="56" rx="18" fill="#10d1c1"/><circle cx="24" cy="24" r="4" fill="#083239"/><circle cx="40" cy="24" r="4" fill="#083239"/><circle cx="24" cy="40" r="4" fill="#083239"/><circle cx="40" cy="40" r="4" fill="#083239"/></svg>
+                  </div>
+                  <div>
+                    <div class="report-brand-line">LYCAD GENERAL HOSPITAL</div>
+                    <p class="report-hospital-sub" data-i18n="hospitalSubtitle">AI Chest Imaging Center</p>
+                  </div>
+                </div>
+                <h1 id="previewTitle">AI 病症結果預測報告</h1>
+                <p id="previewExam">Chest X-ray CAD Report</p>
+              </div>
+              <div class="preview-version">v2.4.1</div>
+            </div>
+
+            <div class="report-info-grid">
+              <div><span data-i18n="patientNameLabel">患者姓名</span><strong id="previewPatientName">--</strong></div>
+              <div><span data-i18n="patientIdLabel">患者 ID</span><strong id="previewPatientId">--</strong></div>
+              <div><span data-i18n="sexLabel">性別</span><strong id="previewPatientSex">--</strong></div>
+              <div><span data-i18n="ageLabel">年齡</span><strong id="previewPatientAge">--</strong></div>
+              <div><span data-i18n="studyDateLabel">檢查日期</span><strong id="previewStudyDate">--</strong></div>
+              <div><span data-i18n="modalityLabel">影像類型</span><strong id="previewModality">--</strong></div>
+              <div><span data-i18n="resolutionLabel">影像解析度</span><strong id="previewResolution">--</strong></div>
+              <div><span data-i18n="doctorLabel">主治醫師</span><strong id="previewDoctor">--</strong></div>
+            </div>
+
+            <div class="report-score-highlight">
+              <div>
+                <span data-i18n="aiSummary">AI 分析摘要</span>
+                <strong id="previewScore">--</strong>
+              </div>
+              <div>
+                <span data-i18n="detectedCountLabel">偵測病徵數</span>
+                <strong id="previewDetectedCount">0</strong>
+              </div>
+              <div>
+                <span data-i18n="riskLevelLabel">風險等級</span>
+                <strong id="previewRiskLevel">--</strong>
+              </div>
+            </div>
+
+            <section class="report-section">
+              <h3 data-i18n="reportSummarySection">報告摘要</h3>
+              <p id="previewSummary" class="report-paragraph"></p>
+            </section>
+
+            <section class="report-section">
+              <h3 data-i18n="reportFindingsSection">AI 偵測重點</h3>
+              <div id="previewFindings" class="report-findings-list"></div>
+            </section>
+
+            </div>
+
+            <div class="a4-page report-page report-page-two">
+              <div class="report-page-number" id="previewPage2Number">Page 2</div>
+              <section class="report-section report-page-two-start">
+                <h3 data-i18n="reportAnnotatedImageSection">原始影像與標註</h3>
+                <div class="preview-main-image-wrap report-photo-card" id="previewMainImageWrap" data-photo-key="main"><img id="previewMainImage" alt="Annotated chest x-ray" /></div>
+              </section>
+            </div>
+
+            <div class="a4-page report-page report-page-three">
+              <div class="report-page-number" id="previewPage3Number">Page 3</div>
+              <section class="report-section report-page-three-start">
+                <h3 data-i18n="reportZoomSection">症狀局部放大圖</h3>
+                <div id="previewZoomGrid" class="zoom-grid"></div>
+              </section>
+            </div>
+
+            <div class="a4-page report-page report-page-four">
+              <div class="report-page-number" id="previewPage4Number">Page 4</div>
+              <section class="report-section" id="reportExtraPhotosSection">
+                <h3 data-i18n="reportExtraPhotosSection">附加照片</h3>
+                <div id="previewExtraPhotoGrid" class="zoom-grid extra-photo-grid"></div>
+              </section>
+
+              <section class="report-section report-page-four-start">
+                <h3 data-i18n="reportRecommendationSection">建議</h3>
+                <div id="previewRecommendation" class="report-paragraph"></div>
+              </section>
+
+              <section class="report-section">
+                <h3 data-i18n="reportNoteSection">附註</h3>
+                <p id="previewNote" class="report-paragraph"></p>
+              </section>
+
+              <div class="report-signoff">
+                <div>
+                  <span data-i18n="reportGeneratedAt">生成時間</span>
+                  <strong id="previewGeneratedAt">--</strong>
+                </div>
+                <div class="signature-preview-block">
+                  <span data-i18n="signatureLabel">醫師簽名</span>
+                  <div class="signature-preview-box"><img id="previewSignatureImage" alt="Signature" /></div>
+                </div>
+                <div>
+                  <span data-i18n="reportSignedBy">簽署醫師</span>
+                  <strong id="previewSignedBy">--</strong>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <div class="logout-screen" id="logoutScreen" aria-hidden="true">
+    <div class="logout-card">
+      <div class="brand-mark big"><span></span><span></span><span></span><span></span></div>
+      <h2 data-i18n="loggedOut">已登出 LYCAD</h2>
+      <p data-i18n="loggedOutDesc">這是展示用登出畫面，重新進入即可回到系統。</p>
+      <button class="primary-btn" id="loginAgainBtn" type="button" data-i18n="backToSystem">回到系統</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <script src="/static/script.js?v=20260909-backend-off-no-demo-bbox"></script>
+</body>
+</html>

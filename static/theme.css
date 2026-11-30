@@ -1,0 +1,80 @@
+/* LYCAD Phase 02 — shared presentation layer. Loaded after page-specific CSS. */
+:root {
+  --ly-bg: #0b1220; --ly-header: #111c2d; --ly-panel: #121e30;
+  --ly-raised: #17283c; --ly-inset: #0d1828; --ly-border: #26364d;
+  --ly-border-soft: #213047; --ly-text: #e7edf7; --ly-muted: #a0afc3;
+  --ly-muted-2: #8193ad; --ly-accent: #37cbb7; --ly-accent-text: #75e4d2;
+  --ly-accent-bg: #183c43; --ly-on-accent: #071b20; --ly-radius: 14px;
+  --ly-shadow: 0 8px 24px rgba(0,0,0,.16);
+  --ly-font: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+}
+body.lycad-doctor.light {
+  --ly-bg: #eef3f8; --ly-header: #f8fafc; --ly-panel: #ffffff;
+  --ly-raised: #f2f6fa; --ly-inset: #edf3f8; --ly-border: #ccd8e6;
+  --ly-border-soft: #dce5ee; --ly-text: #17283c; --ly-muted: #465c74;
+  --ly-muted-2: #61748b; --ly-accent: #37cbb7; --ly-accent-text: #08786f;
+  --ly-accent-bg: #dcf5f0; --ly-shadow: 0 6px 20px rgba(35,60,90,.08);
+}
+body.lycad-doctor, body.lycad-engineer { font-family: var(--ly-font); }
+.lycad-doctor { --bg: var(--ly-bg); --bg-grid: transparent; --panel: var(--ly-panel); --panel-2: var(--ly-inset); --panel-soft: var(--ly-raised); --text: var(--ly-text); --muted: var(--ly-muted); --muted-2: var(--ly-muted-2); --border: var(--ly-border); --border-soft: var(--ly-border-soft); --accent: var(--ly-accent); --accent-2: var(--ly-accent-text); --teal: var(--ly-accent-text); --shadow: var(--ly-shadow); --radius: var(--ly-radius); background: var(--ly-bg); }
+body.lycad-doctor.light { --bg: var(--ly-bg); --bg-grid: transparent; --panel: var(--ly-panel); --panel-2: var(--ly-inset); --panel-soft: var(--ly-raised); --text: var(--ly-text); --muted: var(--ly-muted); --muted-2: var(--ly-muted-2); --border: var(--ly-border); --border-soft: var(--ly-border-soft); --accent: #08786f; --accent-2: var(--ly-accent-text); --shadow: var(--ly-shadow); background: var(--ly-bg); }
+.lycad-engineer { background: var(--ly-bg); color: var(--ly-text); }
+/* Common header and identity */
+.lycad-doctor .topbar, .lycad-engineer .topbar { background: var(--ly-header); border-bottom: 1px solid var(--ly-border); gap: 14px; }
+.lycad-doctor.light .topbar { background: var(--ly-header); }
+.lycad-doctor .topbar { flex: 0 0 64px; padding-right: 12px; }
+.lycad-engineer .topbar { min-height: 64px; padding-top: 8px; padding-bottom: 8px; }
+.lycad-doctor .topbar .brand, .lycad-engineer .topbar .brand { display: flex; flex: 0 0 auto; align-items: center; gap: 12px; width: auto; height: auto; padding: 0 16px; border: 0; white-space: nowrap; }
+.lycad-engineer .topbar .brand { padding-left: 0; }
+.topbar .brand strong { display: block; font-size: 19px; line-height: 1.15; font-weight: 800; letter-spacing: .08em; color: var(--ly-text); }
+.topbar .brand small { display: block; margin-top: 3px; font-size: 11px; line-height: 1.35; font-weight: 600; letter-spacing: 0; color: var(--ly-muted); }
+.topbar .brand-mark { box-sizing: border-box; width: 34px; height: 34px; flex: 0 0 34px; border-radius: 10px; display: grid; grid-template-columns: repeat(2,1fr); gap: 4px; padding: 8px; background: var(--ly-accent); box-shadow: none; }
+.topbar .brand-mark span { display: block; background: var(--ly-on-accent); border-radius: 50%; margin: 0; }
+.topbar .lycad-nav { display: flex; flex: 0 0 auto; align-items: center; gap: 3px; margin: 0; padding: 3px; border: 1px solid var(--ly-border); border-radius: 10px; background: var(--ly-inset); }
+.topbar .lycad-nav a { display: block; color: var(--ly-muted); text-decoration: none; font-size: 12px; font-weight: 700; padding: 8px 10px; border-radius: 7px; white-space: nowrap; }
+.topbar .lycad-nav a:hover { color: var(--ly-text); background: var(--ly-raised); }
+.topbar .lycad-nav a[aria-current="page"] { color: var(--ly-accent-text); background: var(--ly-accent-bg); }
+.nav-en { display: none; }
+html[lang="en"] .nav-en { display: inline; }
+html[lang="en"] .nav-zh { display: none; }
+.lycad-doctor .search-box { flex: 1 1 190px; width: auto; min-width: 100px; max-width: 350px; margin: 0; }
+.lycad-doctor .top-actions { flex: 0 0 auto; margin-left: auto; padding-right: 0; gap: 7px; font-size: 12px; white-space: nowrap; }
+.lycad-doctor .top-actions .icon-btn { flex: 0 0 32px; width: 32px; height: 32px; }
+.lycad-engineer .lycad-docs { color: var(--ly-muted); font-size: 13px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.lycad-engineer .lycad-docs:hover { color: var(--ly-accent-text); }
+.lycad-engineer .health { margin-left: auto; }
+/* Harmonized application surfaces. Keep image viewport and printable report layouts intact. */
+.lycad-doctor .dashboard .panel, .lycad-doctor.light .dashboard .panel, .lycad-engineer .panel { background: var(--ly-panel); border-color: var(--ly-border); border-radius: var(--ly-radius); box-shadow: var(--ly-shadow); }
+.lycad-doctor .stat-card, .lycad-engineer .metric { background: linear-gradient(145deg,var(--ly-raised),var(--ly-panel)); border: 1px solid var(--ly-border); border-radius: var(--ly-radius); box-shadow: var(--ly-shadow); }
+.lycad-doctor .stat-card span { font-weight: 600; }
+.lycad-doctor .stat-card strong, .lycad-engineer .metric strong { font-size: 27px; font-weight: 750; font-variant-numeric: tabular-nums; }
+.lycad-engineer .metric strong { color: var(--ly-accent-text); }
+.lycad-doctor .dashboard :is(.section-head h2,.block-title,.scan-head,.score-head) { color: var(--ly-muted); font-weight: 700; }
+.lycad-doctor .dashboard :is(.patient-card,.score-card,.impression-card,.ab-card,.scan-item) { background: var(--ly-inset); border-radius: 12px; }
+.lycad-doctor:not(.light) .avatar { background: var(--ly-accent-bg); }
+.lycad-doctor:not(.light) .search-suggestions { background: var(--ly-panel); }
+.lycad-doctor .dashboard :is(.upload-btn,.primary-btn), .lycad-engineer .primary { background: var(--ly-accent); border: 1px solid var(--ly-accent); color: var(--ly-on-accent); border-radius: 9px; font-weight: 700; box-shadow: none; }
+.lycad-doctor .dashboard .ghost-btn, .lycad-engineer .secondary { background: var(--ly-raised); color: var(--ly-text); border: 1px solid var(--ly-border); border-radius: 9px; font-weight: 700; }
+.lycad-doctor .dashboard :is(.upload-btn,.primary-btn,.ghost-btn):hover, .lycad-engineer button:not(:disabled):hover { filter: brightness(1.08); }
+.lycad-engineer :is(.model-grid>div,.info-list>div,.result-stats>div,.form-grid label,.chart-card,.curve-grid figure) { background: var(--ly-inset); border-color: var(--ly-border); }
+.lycad-engineer :is(.muted,.legend,label,.metric span,.model-grid span,.info-list span,.result-stats span) { color: var(--ly-muted); }
+.lycad-engineer :is(select,input[type=number]) { color: var(--ly-text); background: var(--ly-inset); border-color: var(--ly-border); font-family: inherit; }
+.lycad-engineer .tag { background: var(--ly-accent-bg); color: var(--ly-accent-text); }
+.lycad-engineer .eyebrow, .lycad-engineer .form-grid output { color: var(--ly-accent-text); }
+.lycad-engineer th { background: var(--ly-inset); color: var(--ly-muted); }
+.lycad-engineer td { color: var(--ly-text); }
+.lycad-engineer :is(th,td,.table-wrap) { border-color: var(--ly-border); }
+.lycad-engineer .image-stage { background: #070c14; }
+.lycad-engineer .section-title h1, .lycad-engineer .section-title h2 { font-weight: 750; letter-spacing: -.02em; }
+.topbar a:focus-visible, .lycad-doctor .dashboard button:focus-visible, .lycad-engineer button:focus-visible, .lycad-engineer select:focus-visible, .lycad-engineer input:focus-visible { outline: 2px solid var(--ly-accent); outline-offset: 3px; }
+@media (max-width:1300px) {
+  .lycad-doctor .topbar { gap: 8px; }
+  .lycad-doctor .topbar .brand { padding: 0 10px; }
+  .lycad-doctor .top-actions { gap: 5px; }
+  .topbar .lycad-nav a { padding: 7px 8px; }
+}
+@media (max-width: 700px) {
+  .lycad-engineer .topbar { gap: 10px; }
+  .lycad-engineer .health { flex-basis: 100%; margin: 0; }
+  .lycad-engineer .section-title { flex-wrap: wrap; gap: 10px; }
+}

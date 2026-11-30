@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>LYCAD｜工程師管理中心</title><link rel="stylesheet" href="/static/engineer.css?v=phase02-1">
+  <link rel="stylesheet" href="/static/theme.css?v=phase02-1">
+</head>
+<body class="lycad-engineer">
+<header class="topbar">
+  <div class="brand"><div class="brand-mark" aria-hidden="true"><span></span><span></span><span></span><span></span></div><div><strong>LYCAD</strong><small>模型管理中心</small></div></div>
+  <nav class="lycad-nav" aria-label="LYCAD 工作區"><a href="/" target="_blank" rel="noopener" title="在新分頁開啟"><span class="nav-zh">醫師端</span><span class="nav-en">Doctor</span></a><a href="/engineer" aria-current="page"><span class="nav-zh">工程師端</span><span class="nav-en">Engineer</span></a></nav><a class="lycad-docs" href="/docs" target="_blank" rel="noopener">API 文件 ↗</a>
+  <div class="health"><i id="healthDot"></i><span id="healthText">檢查後端連線中</span></div>
+</header>
+<main>
+  <section class="panel">
+    <div class="section-title"><div><p class="eyebrow">MODEL MANAGEMENT</p><h1>模型管理</h1></div><span class="tag" id="activeModelTag">載入中</span></div>
+    <div class="model-controls"><label>正式模型<select id="modelSelect"><option>讀取模型清單中…</option></select></label><button id="activateModel" class="primary">套用正式模型</button><button id="refreshAll" class="secondary">重新整理</button></div>
+    <div id="modelDetails" class="model-grid"></div>
+    <div class="actions"><a class="secondary" style="display:inline-flex;align-items:center;padding:11px 16px;text-decoration:none;font-size:13px" href="/static/compare.html" target="_blank" rel="noopener">五種模型比較中心 ↗</a></div>
+  </section>
+  <section class="metric-grid" id="metricCards"><article class="metric"><span>Precision</span><strong>--</strong></article><article class="metric"><span>Recall</span><strong>--</strong></article><article class="metric"><span>mAP@50</span><strong>--</strong></article><article class="metric"><span>mAP@50:95</span><strong>--</strong></article></section>
+  <section class="two-col">
+    <section class="panel"><div class="section-title"><div><p class="eyebrow">INFERENCE CONFIG</p><h2>正式推論參數</h2></div></div>
+      <p class="muted">套用後會儲存至後端設定，醫師端推論會自動使用這組參數。</p>
+      <div class="form-grid"><label>Confidence <output id="confValue">0.25</output><input id="confidence" type="range" min="0" max="1" step="0.01" value="0.25"></label>
+      <label>NMS IoU <output id="iouValue">0.50</output><input id="iou" type="range" min="0" max="1" step="0.01" value="0.5"></label>
+      <label>Max Detection <output id="maxDetValue">100</output><input id="maxDet" type="number" min="1" max="100" step="1" value="100"></label></div>
+      <div class="actions"><button id="saveConfig" class="primary">套用正式設定</button><button id="resetConfig" class="secondary">恢復預設參數</button></div><p id="configMessage" class="message" aria-live="polite"></p>
+    </section>
+    <section class="panel"><div class="section-title"><div><p class="eyebrow">MODEL INFORMATION</p><h2>訓練資訊</h2></div></div><div id="trainingInfo" class="info-list"><p class="muted">讀取中…</p></div></section>
+  </section>
+  <section class="panel"><div class="section-title"><div><p class="eyebrow">INFERENCE TEST</p><h2>影像推論測試</h2></div><span class="muted">測試參數不會修改正式設定</span></div>
+    <div class="test-controls"><label class="upload">選擇胸腔 X 光影像<input id="testFile" type="file" accept=".png,.jpg,.jpeg,image/png,image/jpeg"></label>
+      <label>Confidence<input id="testConf" type="number" min="0" max="1" step="0.01" value="0.25"></label><label>IoU<input id="testIou" type="number" min="0" max="1" step="0.01" value="0.5"></label>
+      <label>Max Det<input id="testMaxDet" type="number" min="1" max="100" step="1" value="100"></label><button id="runTest" class="primary" disabled>執行推論</button></div>
+    <p id="testMessage" class="message" aria-live="polite"></p>
+    <div class="test-layout"><div class="image-stage"><canvas id="resultCanvas"></canvas><div id="emptyCanvas">選擇 PNG、JPG 或 JPEG 影像後執行測試</div></div>
+      <div><div class="result-stats" id="resultStats"></div><div class="table-wrap"><table><thead><tr><th>類別</th><th>信心分數</th><th>Bounding Box (px)</th></tr></thead><tbody id="detectionsBody"><tr><td colspan="3" class="muted">尚無推論結果</td></tr></tbody></table></div></div></div>
+  </section>
+  <section class="panel"><div class="section-title"><div><p class="eyebrow">VALIDATION</p><h2>訓練與驗證成果</h2></div><span class="muted" id="metricsSource"></span></div>
+    <div class="charts-grid"><article class="chart-card"><h3>Training / Validation Loss</h3><canvas id="lossChart"></canvas><p class="legend">Train box / cls / dfl ・ Val box / cls / dfl</p></article>
+      <article class="chart-card"><h3>Validation Metrics</h3><canvas id="metricChart"></canvas><p class="legend">Precision ・ Recall ・ mAP50 ・ mAP50:95</p></article></div>
+    <h3 class="subheading">各類別 AP</h3><div class="table-wrap"><table><thead><tr><th>類別</th><th>AP@50</th><th>AP@50:95</th></tr></thead><tbody id="classApBody"><tr><td colspan="3" class="muted">讀取中…</td></tr></tbody></table></div>
+    <h3 class="subheading">訓練曲線圖片</h3><div class="curve-grid"><figure><figcaption>F1 - Confidence</figcaption><img id="curveF1" alt="F1 confidence curve"></figure><figure><figcaption>Precision - Recall</figcaption><img id="curvePr" alt="Precision recall curve"></figure><figure><figcaption>Training Results</figcaption><img id="curveResults" alt="Training results curve"></figure></div>
+  </section>
+  <footer>LYCAD Backend API v2.1.0 · 本系統僅供研究與輔助判讀，不作為正式醫療診斷依據。</footer>
+</main><script src="/static/engineer.js"></script>
+</body></html>
