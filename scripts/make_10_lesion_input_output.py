@@ -25,7 +25,9 @@ ANNOTATION_CSV = WORKSPACE_ROOT / "external_datasets" / "vinbigdata" / "unified"
 IMAGE_DIR = WORKSPACE_ROOT / "external_datasets" / "vinbigdata" / "unified" / "train" / "png"
 
 # 輸出資料夾
-OUT_DIR = BACKEND_ROOT / "examples" / "sample_cases"
+OUT_DIR = BACKEND_ROOT / "examples"
+INPUT_DIR = OUT_DIR / "input"
+OUTPUT_DIR = OUT_DIR / "output"
 
 # 要產生幾張測試圖
 NUM_SAMPLES = 10
@@ -220,7 +222,8 @@ def main():
     if not MODEL_PATH.exists():
         raise FileNotFoundError(f"找不到模型：{MODEL_PATH}")
 
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    INPUT_DIR.mkdir(parents=True, exist_ok=True)
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
     selected_images, lesion_df = choose_lesion_images()
 
@@ -235,8 +238,8 @@ def main():
         input_name = f"{case_name}_input.png"
         output_name = f"{case_name}_output.png"
 
-        input_path = OUT_DIR / input_name
-        output_path = OUT_DIR / output_name
+        input_path = INPUT_DIR / input_name
+        output_path = OUTPUT_DIR / output_name
 
         print(f"[{idx}/{NUM_SAMPLES}] {image_id}")
         print("Input :", image_path)
@@ -270,8 +273,8 @@ def main():
         summary_rows.append({
             "case": case_name,
             "image_id": image_id,
-            "input_image": input_name,
-            "output_image": output_name,
+            "input_image": f"input/{input_name}",
+            "output_image": f"output/{output_name}",
             "gt_classes": "; ".join(gt_class_names),
             "pred_classes": "; ".join(pred_class_names),
             "num_predictions": len(detections)

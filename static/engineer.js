@@ -8,7 +8,7 @@
   const [models,active]=await Promise.all([api('/api/models'),api('/api/models/active')]);
   $('modelSelect').innerHTML=models.map(m=>`<option value="${m.model_id}">${m.model_name} (${m.architecture})</option>`).join('');
   $('modelSelect').value=active.model_id;$('activeModelTag').textContent=`目前啟用：${active.model_name}`;
-  $('modelDetails').innerHTML=[['模型 ID',active.model_id],['架構',active.architecture],['輸入尺寸',`${active.image_size} × ${active.image_size}`],['類別數',active.num_classes],['模型大小',`${fmt(active.model_size_mib,2)} MiB`],['參數量',Number(active.parameters||0).toLocaleString()],['GFLOPs',fmt(active.gflops,2)],['最佳 Epoch',active.best_epoch??'N/A']].map(([k,v])=>`<div><span>${k}</span><strong>${v}</strong></div>`).join('');
+  $('modelDetails').innerHTML=[['模型 ID',active.model_id],['架構',active.architecture],['輸入尺寸',`${active.image_size} × ${active.image_size}`],['類別數',active.num_classes],['模型大小',`${fmt(active.model_size_mib * 1.048576,2)} MB`],['參數量',Number(active.parameters||0).toLocaleString()],['GFLOPs',fmt(active.gflops,2)],['最佳 Epoch',active.best_epoch??'N/A']].map(([k,v])=>`<div><span>${k}</span><strong>${v}</strong></div>`).join('');
   await loadConfig();await loadMetrics(active.model_id);
  }
  async function activate(){const id=$('modelSelect').value;$('activateModel').disabled=true;$('activateModel').textContent='切換中…';try{await api('/api/models/activate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model_id:id})});await loadModels();msg('configMessage','正式模型已切換，模型資訊及驗證成果已更新。');}catch(e){msg('configMessage',`模型切換失敗：${e.message}`,true);await loadModels().catch(()=>{});}finally{$('activateModel').disabled=false;$('activateModel').textContent='套用正式模型';}}

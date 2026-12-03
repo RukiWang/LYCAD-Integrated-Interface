@@ -39,4 +39,3 @@ legacy_backup/
 runtime/
 *.log
 .env.*
-examples/

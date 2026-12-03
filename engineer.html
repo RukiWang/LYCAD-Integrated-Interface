@@ -2,13 +2,13 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>LYCAD｜工程師管理中心</title><link rel="stylesheet" href="/static/engineer.css?v=phase02-1">
+  <title>LYCAD｜醫師模型管理中心</title><link rel="stylesheet" href="/static/engineer.css?v=phase02-1">
   <link rel="stylesheet" href="/static/theme.css?v=phase02-1">
 </head>
 <body class="lycad-engineer">
 <header class="topbar">
   <div class="brand"><div class="brand-mark" aria-hidden="true"><span></span><span></span><span></span><span></span></div><div><strong>LYCAD</strong><small>模型管理中心</small></div></div>
-  <nav class="lycad-nav" aria-label="LYCAD 工作區"><a href="/" target="_blank" rel="noopener" title="在新分頁開啟"><span class="nav-zh">醫師端</span><span class="nav-en">Doctor</span></a><a href="/engineer" aria-current="page"><span class="nav-zh">工程師端</span><span class="nav-en">Engineer</span></a></nav><a class="lycad-docs" href="/docs" target="_blank" rel="noopener">API 文件 ↗</a>
+  <nav class="lycad-nav" aria-label="LYCAD 工作區"><a href="/" target="_blank" rel="noopener" title="在新分頁開啟"><span class="nav-zh">診斷端</span><span class="nav-en">Diagnostic</span></a><a href="/engineer" aria-current="page"><span class="nav-zh">醫師端</span><span class="nav-en">Physician</span></a></nav><a class="lycad-docs" href="/docs" target="_blank" rel="noopener">API 文件 ↗</a>
   <div class="health"><i id="healthDot"></i><span id="healthText">檢查後端連線中</span></div>
 </header>
 <main>
@@ -21,7 +21,7 @@
   <section class="metric-grid" id="metricCards"><article class="metric"><span>Precision</span><strong>--</strong></article><article class="metric"><span>Recall</span><strong>--</strong></article><article class="metric"><span>mAP@50</span><strong>--</strong></article><article class="metric"><span>mAP@50:95</span><strong>--</strong></article></section>
   <section class="two-col">
     <section class="panel"><div class="section-title"><div><p class="eyebrow">INFERENCE CONFIG</p><h2>正式推論參數</h2></div></div>
-      <p class="muted">套用後會儲存至後端設定，醫師端推論會自動使用這組參數。</p>
+      <p class="muted">套用後會儲存至後端設定，診斷端推論會自動使用這組參數。</p>
       <div class="form-grid"><label>Confidence <output id="confValue">0.25</output><input id="confidence" type="range" min="0" max="1" step="0.01" value="0.25"></label>
       <label>NMS IoU <output id="iouValue">0.50</output><input id="iou" type="range" min="0" max="1" step="0.01" value="0.5"></label>
       <label>Max Detection <output id="maxDetValue">100</output><input id="maxDet" type="number" min="1" max="100" step="1" value="100"></label></div>
@@ -44,5 +44,5 @@
     <h3 class="subheading">訓練曲線圖片</h3><div class="curve-grid"><figure><figcaption>F1 - Confidence</figcaption><img id="curveF1" alt="F1 confidence curve"></figure><figure><figcaption>Precision - Recall</figcaption><img id="curvePr" alt="Precision recall curve"></figure><figure><figcaption>Training Results</figcaption><img id="curveResults" alt="Training results curve"></figure></div>
   </section>
   <footer>LYCAD Backend API v2.1.0 · 本系統僅供研究與輔助判讀，不作為正式醫療診斷依據。</footer>
-</main><script src="/static/engineer.js"></script>
+</main><script src="/static/engineer.js?v=mb-1"></script>
 </body></html>

@@ -562,7 +562,7 @@ body:not(.light) #confirmReport.is-generated{
 }
 
 /* Removed report add/delete photo actions */
-.report-photo-tool-actions{display:none !important;}
+/* Report photo controls restored. */
 
 /* Update preview button feedback */
 .a4-page.preview-updated{
@@ -827,10 +827,7 @@ body.light #uploadSignatureBtn{
 }
 
 /* remove-preview-pagebreak-buttons */
-#insertPageBreakBtn,
-#reportPreviewBtn{
-  display:none !important;
-}
+#insertPageBreakBtn{display:none !important;}
 .editor-bottom-actions:empty{
   display:none !important;
 }
@@ -1064,3 +1061,49 @@ body.light .search-suggestions{
 .scan-score{
   align-self:center;
 }
+
+/* Doctor function restoration: scope to existing doctor page. */
+.lycad-doctor #bboxEditToggle.active{border-color:var(--accent);color:var(--accent);background:var(--panel-soft)}
+.lycad-doctor .bbox.human-annotation{border-color:#37cbb7;background:rgba(55,203,183,.09)}
+.lycad-doctor .bbox.human-annotation .tag{background:#37cbb7;color:#071b20}
+.lycad-doctor .bbox.human-annotation .score{font-size:11px}
+.lycad-doctor .bbox-handle.nw{right:auto;bottom:auto}.lycad-doctor .bbox-handle.ne{left:auto;bottom:auto}.lycad-doctor .bbox-handle.sw{right:auto;top:auto}.lycad-doctor .bbox-handle.se{left:auto;top:auto}
+.lycad-doctor .editor-bottom-actions{flex-wrap:wrap}
+.lycad-doctor .report-photo-tool-actions{display:flex;flex-wrap:wrap}
+
+/* Advanced viewer v2: explicit layout size, instead of CSS scale, keeps scroll and BBox aligned. */
+.lycad-doctor .viewer-panel{min-height:0;overflow:hidden}
+.lycad-doctor .viewer-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 8px;color:var(--muted);font-size:12px;flex-shrink:0}
+.lycad-doctor .viewer-tools .ghost-btn{height:30px;padding:0 9px;font-size:12px;letter-spacing:0}
+.lycad-doctor .viewer-tools button[aria-pressed="true"],.lycad-doctor .dashboard #bboxEditToggle.active{border-color:var(--accent);color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.lycad-doctor .viewer-opacity{display:flex;align-items:center;gap:5px;white-space:nowrap}
+.lycad-doctor .viewer-opacity input{width:64px}
+.lycad-doctor .viewer-hint{flex-basis:100%;font-size:11px;line-height:1.4}
+.lycad-doctor #xrayStage{display:block;min-height:0;overflow:auto!important;padding:0;scrollbar-gutter:stable;--viewer-fill:.1;overscroll-behavior:contain}
+.lycad-doctor #xrayStage.empty-state{overflow:hidden!important}
+.lycad-doctor #xrayStage.empty-state .viewer-surface{display:none}
+.lycad-doctor .viewer-surface{box-sizing:border-box;display:flex;align-items:center;justify-content:center;position:relative;padding:12px;min-width:100%;min-height:100%}
+.lycad-doctor #imageWrap{flex:none;max-width:none!important;max-height:none!important;transform:none!important;transition:none!important;margin:0!important;position:relative}
+.lycad-doctor #imageWrap #xrayImage{width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;object-fit:fill;user-select:none;-webkit-user-drag:none}
+.lycad-doctor #bboxLayer{inset:0;}
+.lycad-doctor #bboxLayer .bbox{background:color-mix(in srgb,var(--yellow) calc(var(--viewer-fill)*100%),transparent);box-shadow:none}
+.lycad-doctor #bboxLayer .bbox.review{background:color-mix(in srgb,#ff7a22 calc(var(--viewer-fill)*100%),transparent)}
+.lycad-doctor #bboxLayer .bbox.high{background:color-mix(in srgb,var(--pink) calc(var(--viewer-fill)*100%),transparent)}
+.lycad-doctor #bboxLayer .bbox.human-annotation{background:color-mix(in srgb,#37cbb7 calc(var(--viewer-fill)*100%),transparent)}
+.lycad-doctor #bboxLayer .bbox.viewer-focused,.lycad-doctor #bboxLayer .bbox.selected{z-index:5;outline:2px solid #fff;outline-offset:2px}
+.lycad-doctor #bboxLayer .viewer-tag{display:flex;align-items:center;gap:5px;min-width:0;max-width:100%;padding:3px 6px;font-size:11px;line-height:1.35;white-space:nowrap;overflow:hidden;border-radius:3px;box-shadow:0 1px 3px #0006;pointer-events:none}
+.lycad-doctor #bboxLayer .viewer-tag-score{font-size:10px;font-weight:800;border-left:1px solid currentColor;padding-left:5px;flex-shrink:0}
+.lycad-doctor #bboxLayer .editable.selected .viewer-tag:has(select){pointer-events:auto}
+.lycad-doctor #bboxLayer .viewer-tag select{min-width:0;max-width:160px;font-size:11px;height:24px;padding:0 2px}
+.lycad-doctor .viewer-card-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.lycad-doctor .viewer-card-actions button{border:1px solid var(--border);border-radius:6px;padding:4px 8px;background:var(--panel-soft);font-size:11px;color:var(--text)}
+.lycad-doctor .viewer-card-actions button:disabled{opacity:.45;cursor:not-allowed}
+.lycad-doctor .viewer-card-focused{outline:2px solid var(--accent)}
+.lycad-doctor .viewer-panel:fullscreen{width:100%;height:100%;padding:12px;background:var(--bg);border:0;border-radius:0;display:flex;flex-direction:column}
+.lycad-doctor .viewer-panel:fullscreen #xrayStage{flex:1;min-height:0}
+
+/* Ctrl-drag viewer navigation, including when BBox editing is enabled. */
+.lycad-doctor #xrayStage.ctrl-pan-ready #viewerSurface,
+.lycad-doctor #xrayStage.ctrl-pan-ready #viewerSurface *{cursor:grab!important}
+.lycad-doctor #xrayStage.ctrl-panning,
+.lycad-doctor #xrayStage.ctrl-panning *{cursor:grabbing!important;user-select:none!important}

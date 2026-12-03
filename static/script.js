@@ -80,6 +80,9 @@ const state = {
   theme: localStorage.getItem('lycad-theme') || 'dark',
   doctor: localStorage.getItem('lycad-doctor') || '未設定醫師',
   zoom: 1,
+  viewerHidden: new Set(),
+  viewerFocus: -1,
+  viewerSource: null,
   hasAnalysis: false,
   analysis: structuredClone(EMPTY_ANALYSIS),
   scanHistory: [],
@@ -100,6 +103,7 @@ const side = (det) => state.lang === 'en' ? det.sideEn : det.sideZh;
 const note = (det) => state.lang === 'en' ? det.noteEn : det.noteZh;
 
 const DISEASE_OPTIONS = [
+  { zh: '未分類標註', en: 'Unclassified annotation' },
   { zh: '主動脈擴大', en: 'Aortic enlargement' },
   { zh: '肺不張', en: 'Atelectasis' },
   { zh: '鈣化', en: 'Calcification' },
@@ -117,7 +121,7 @@ const DISEASE_OPTIONS = [
 ];
 
 function getDiseaseOptionByEn(en) {
-  return DISEASE_OPTIONS.find(item => item.en === en) || DISEASE_OPTIONS.find(item => item.zh === en) || DISEASE_OPTIONS[8];
+  return DISEASE_OPTIONS.find(item => item.en === en) || DISEASE_OPTIONS.find(item => item.zh === en) || DISEASE_OPTIONS[0];
 }
 
 function createDiseaseSelect(det, idx) {
@@ -134,12 +138,15 @@ function updateBBoxDiseaseLabel(index, enLabel) {
   const det = state.analysis.detections[index];
   const option = getDiseaseOptionByEn(enLabel);
   if (!det || !option) return;
+  if (det.labelEn === option.en) return;
+  markHumanEdited(det);
   det.labelZh = option.zh;
   det.labelEn = option.en;
   det.noteZh = `此 BBox 已由醫師標記為「${option.zh}」，請搭配影像與臨床資料確認。`;
   det.noteEn = `This BBox was marked as ${option.en} by the physician and should be verified with image and clinical context.`;
   state.selectedBBoxIndex = index;
   syncDetectionDerivedData();
+  renderStats();
   renderBBoxes();
   renderRightPanel();
   if (state.reportDraft) renderReportPreview();
@@ -205,7 +212,22 @@ function setupEvents() {
   onIfExists('uploadSignatureBtn', 'click', () => $('signatureFileInput')?.click());
   onIfExists('signatureFileInput', 'change', handleSignatureFileUpload);
   wireReportPhotoControls();
-  ['reportTitleInput','reportExamInput','reportSummaryInput','reportFindingsInput','reportRecommendationInput','reportDoctorInput','reportNoteInput'].forEach(id => { $(id).addEventListener('input', async () => { syncReportDraftFromEditor(); await renderReportPreview(); }); });
+  onIfExists('reportAddPhotoBtn', 'click', () => $('reportExtraPhotoInput').click());
+  onIfExists('reportExtraPhotoInput', 'change', handleReportExtraPhotoUpload);
+  onIfExists('reportDeletePhotoBtn', 'click', deleteSelectedReportPhoto);
+  onIfExists('reportRefreshFindingsBtn', 'click', () => {
+    if (!state.reportDraft || !window.confirm(t('refreshFindingsConfirm'))) return;
+    state.reportDraft.annotationsChanged = false;
+    const fresh = createReportDraft(true);
+    state.reportDraft.summary = fresh.summary;
+    state.reportDraft.findings = fresh.findings;
+    state.reportDraft.riskLevel = fresh.riskLevel;
+    $('reportSummaryInput').value = fresh.summary;
+    $('reportFindingsInput').value = fresh.findings;
+    renderReportPreview();
+    upsertCurrentScanRecord();
+  });
+  ['reportTitleInput','reportExamInput','reportSummaryInput','reportFindingsInput','reportImpressionInput','reportRecommendationInput','reportDoctorInput','reportNoteInput'].forEach(id => { $(id).addEventListener('input', async () => { syncReportDraftFromEditor(); await renderReportPreview(); }); });
   $('rerunBtn').addEventListener('click', rerunAnalysis);
   onIfExists('bboxEditToggle', 'click', toggleBBoxEditMode);
   onIfExists('bboxAddBtn', 'click', addManualBBox);
@@ -215,6 +237,7 @@ function setupEvents() {
   $('contrastRange').addEventListener('input', updateImageFilter);
   $('zoomIn').addEventListener('click', () => setZoom(state.zoom + 0.1));
   $('zoomOut').addEventListener('click', () => setZoom(state.zoom - 0.1));
+  setupAdvancedViewer();
   $('bboxLayer').addEventListener('mousedown', startBBoxPointerAction);
   document.addEventListener('mousemove', handleBBoxPointerMove);
   document.addEventListener('mouseup', endBBoxPointerAction);
@@ -358,6 +381,20 @@ function renderDoctor() {
   $('attendingDoctor').textContent = state.doctor;
 }
 
+function isHumanAnnotation(det) { return det.sourceType === 'manual' || det.sourceType === 'manual-edited'; }
+function markHumanEdited(det) {
+  if (!isHumanAnnotation(det)) {
+    det.originalAi = { labelEn: det.labelEn, score: det.score, bbox: { ...det.bbox } };
+    det.sourceType = 'manual-edited';
+  }
+  det.score = null;
+  det.severity = 'review';
+  det.sideZh = '人工標註區域'; det.sideEn = 'Human-annotated region';
+  det.noteZh = '此區域已由使用者調整，非原始 AI 預測，需專業確認。';
+  det.noteEn = 'Human-edited region, not an original AI prediction; professional review required.';
+}
+function annotationScore(det) { return isHumanAnnotation(det) ? t('manualAnnotation') : `${det.score}%`; }
+function aiDetections(dets) { return dets.filter(d => !isHumanAnnotation(d) && d.score != null && Number.isFinite(Number(d.score))); }
 function refreshDetectionStats(analysis = state.analysis) {
   if (!analysis) return { abnormalCount: '--', attentionCount: '--', avgConfidence: '--' };
   const dets = Array.isArray(analysis.detections) ? analysis.detections : [];
@@ -368,7 +405,8 @@ function refreshDetectionStats(analysis = state.analysis) {
   // 「需複查標註」代表需要醫師確認的標註數，目前每個 AI / 手動 bbox 都需要複查。
   analysis.stats.attentionCount = dets.length;
   // 原 UI 的異常分數使用最高信心分數；保留此顯示邏輯避免掃描歷史與右側異常分數不一致。
-  analysis.stats.avgConfidence = dets.length ? Math.max(...dets.map(d => Number(d.score) || 0)) : 0;
+  const ai = aiDetections(dets);
+  analysis.stats.avgConfidence = ai.length ? Math.max(...ai.map(d => Number(d.score))) : '--';
   return analysis.stats;
 }
 
@@ -720,6 +758,9 @@ function renderImage() {
     state.selectedBBoxIndex = -1;
     stage.classList.add('empty-state');
     stage.classList.remove('has-analysis');
+    state.viewerSource = null;
+    resetViewerSelection();
+    state.zoom = 1;
     img.removeAttribute('src');
     img.style.display = 'none';
     layer.innerHTML = '';
@@ -732,7 +773,14 @@ function renderImage() {
   stage.classList.remove('empty-state');
   stage.classList.add('has-analysis');
   img.style.display = 'block';
-  img.src = state.analysis.imageSrc || '';
+  const nextSrc = state.analysis.imageSrc || '';
+  if (state.viewerSource !== state.analysis.scanKey || img.getAttribute('src') !== nextSrc) {
+    state.viewerSource = state.analysis.scanKey;
+    resetViewerSelection();
+    state.zoom = 1;
+    stage.scrollLeft = stage.scrollTop = 0;
+  }
+  if (img.getAttribute('src') !== nextSrc) img.src = nextSrc;
   $('footerView').textContent = 'Image View';
   renderBBoxes();
   updateImageFilter();
@@ -744,15 +792,16 @@ function renderBBoxes() {
   layer.innerHTML = '';
   if (!state.hasAnalysis) return;
   state.analysis.detections.forEach((det, idx) => {
+    if (!state.bboxEditMode && state.viewerHidden.has(viewerKey(det, idx))) return;
     const box = document.createElement('div');
-    box.className = `bbox ${severityClass(det)} ${state.bboxEditMode ? 'editable' : ''} ${state.selectedBBoxIndex === idx ? 'selected' : ''}`;
+    box.className = `bbox ${isHumanAnnotation(det) ? 'human-annotation' : ''} ${severityClass(det)} ${state.bboxEditMode ? 'editable' : ''} ${state.selectedBBoxIndex === idx ? 'selected' : ''} ${state.viewerFocus === idx ? 'viewer-focused' : ''}`;
     box.dataset.index = idx;
     box.style.left = `${det.bbox.x}%`;
     box.style.top = `${det.bbox.y}%`;
     box.style.width = `${det.bbox.w}%`;
     box.style.height = `${det.bbox.h}%`;
-    const tagContent = state.bboxEditMode ? createDiseaseSelect(det, idx) : escapeHtml(label(det));
-    box.innerHTML = `<div class="tag">${tagContent}</div><div class="score">${det.score}%</div>`;
+    const tagContent = state.bboxEditMode && state.selectedBBoxIndex === idx ? createDiseaseSelect(det, idx) : escapeHtml(label(det));
+    box.innerHTML = `<div class="tag viewer-tag">${tagContent}<span class="viewer-tag-score">${escapeHtml(annotationScore(det))}</span></div>`;
     if (state.bboxEditMode) {
       ['nw','ne','sw','se'].forEach(handleType => {
         const handle = document.createElement('i');
@@ -769,6 +818,7 @@ function renderBBoxes() {
       select.addEventListener('change', e => updateBBoxDiseaseLabel(Number(e.target.dataset.index), e.target.value));
     }
   });
+  layoutViewerLabels();
 }
 
 function renderRightPanel() {
@@ -811,21 +861,24 @@ function renderRightPanel() {
     return;
   }
 
-  const maxScore = Math.max(...detections.map(d => d.score), 0);
-  const high = detections.filter(d => d.score >= 80).length;
-  const review = detections.filter(d => d.score < 80).length;
-  $('scoreNumber').textContent = maxScore;
+  const ai = aiDetections(detections);
+  const maxScore = ai.length ? Math.max(...ai.map(d => d.score)) : 0;
+  const high = ai.filter(d => d.score >= 80).length;
+  const review = detections.length - high;
+  $('scoreNumber').textContent = ai.length ? maxScore : '--';
   $('scoreBar').style.width = `${maxScore}%`;
   $('highCount').textContent = high;
   $('reviewCount').textContent = review;
-  list.innerHTML = detections.map(det => `
-    <article class="ab-card ${severityClass(det)}">
-      <div class="ab-top"><h3>${label(det)} <small>${det.labelEn}</small></h3><span class="percent">${det.score}%</span></div>
+  list.innerHTML = detections.map((det, idx) => `
+    <article class="ab-card ${severityClass(det)}" data-viewer-index="${idx}">
+      <div class="ab-top"><h3>${label(det)} <small>${det.labelEn}</small></h3><span class="percent">${annotationScore(det)}</span></div>
       <div class="ab-side">${side(det)}</div>
-      <div class="ab-bar"><i style="width:${det.score}%"></i></div>
+      <div class="ab-bar"><i style="width:${isHumanAnnotation(det) ? 0 : det.score}%"></i></div>
       <span class="severity">${severityText(det)}</span>
       <p>${note(det)}</p>
+      <div class="viewer-card-actions"><button type="button" data-viewer-focus="${idx}">${t('viewerLocate')}</button><button type="button" data-viewer-hide="${idx}">${t('viewerHide')}</button></div>
     </article>`).join('');
+  updateViewerCards();
   $('impressionText').textContent = state.lang === 'en' ? state.analysis.impressionEn : state.analysis.impressionZh;
 }
 
@@ -836,6 +889,7 @@ function severityClass(det) {
 }
 
 function severityText(det) {
+  if (isHumanAnnotation(det)) return t('manualAnnotation');
   if (det.score >= 80 || det.severity === 'high') return t('high');
   return t('attention');
 }
@@ -902,7 +956,7 @@ function stopBBoxInteraction() {
 
 function updateBBoxEditUI() {
   const editButton = $('bboxEditToggle');
-  if (editButton) editButton.classList.toggle('active', state.bboxEditMode);
+  if (editButton) { editButton.classList.toggle('active', state.bboxEditMode); editButton.setAttribute('aria-pressed', String(state.bboxEditMode)); editButton.disabled = !state.hasAnalysis; }
   const guide = $('bboxEditGuide');
   if (guide) guide.classList.toggle('show', state.bboxEditMode && state.hasAnalysis);
   const addBtn = $('bboxAddBtn');
@@ -913,6 +967,8 @@ function updateBBoxEditUI() {
   if (deleteBtn) {
     deleteBtn.disabled = !(state.bboxEditMode && state.hasAnalysis && state.selectedBBoxIndex >= 0);
   }
+  updateViewerControls();
+  updateViewerCards();
 }
 
 function toggleBBoxEditMode() {
@@ -933,10 +989,9 @@ function syncDetectionDerivedData() {
   state.analysis.detections = dets;
   refreshDetectionStats(state.analysis);
   if (state.reportDraft) {
-    const regenerated = createReportDraft(true);
-    state.reportDraft.summary = regenerated.summary;
-    state.reportDraft.findings = regenerated.findings;
-    state.reportDraft.riskLevel = regenerated.riskLevel;
+    // Preserve user-authored report text. Explicit refresh is available in the editor.
+    state.reportDraft.riskLevel = createReportDraft(true).riskLevel;
+    state.reportDraft.annotationsChanged = true;
     ensureReportMediaState();
   }
 }
@@ -952,9 +1007,9 @@ function addManualBBox() {
   const dets = state.analysis.detections || (state.analysis.detections = []);
   const offset = (dets.length % 5) * 3;
   const newDet = {
-    labelZh: '結節/腫塊',
-    labelEn: 'Nodule/Mass',
-    score: 50,
+    labelZh: '未分類標註',
+    labelEn: 'Unclassified annotation',
+    score: null,
     severity: 'review',
     sideZh: '手動新增區域',
     sideEn: 'Manually added region',
@@ -964,8 +1019,8 @@ function addManualBBox() {
       w: 16,
       h: 14
     },
-    noteZh: '此 BBox 由使用者手動新增，預設為結節/腫塊，可由醫師改選病徵名稱。',
-    noteEn: 'This BBox was manually added. Default label is Nodule/Mass and can be changed by the physician.',
+    noteZh: '此 BBox 由使用者手動新增，非 AI 偵測結果。',
+    noteEn: 'Human-added annotation, not an AI detection.',
     sourceType: 'manual',
     detectionId: `manual-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
   };
@@ -987,6 +1042,8 @@ function deleteSelectedBBox() {
     showToast(t('bboxSelectDelete'));
     return;
   }
+  state.viewerHidden.delete(viewerKey(state.analysis.detections[state.selectedBBoxIndex], state.selectedBBoxIndex));
+  state.viewerFocus = -1;
   state.analysis.detections.splice(state.selectedBBoxIndex, 1);
   if (state.analysis.detections.length === 0) state.selectedBBoxIndex = -1;
   else state.selectedBBoxIndex = Math.min(state.selectedBBoxIndex, state.analysis.detections.length - 1);
@@ -998,13 +1055,14 @@ function deleteSelectedBBox() {
 }
 
 function startBBoxPointerAction(event) {
-  if (!state.bboxEditMode || !state.hasAnalysis) return;
+  if (event.button !== 0 || event.ctrlKey || !state.bboxEditMode || !state.hasAnalysis) return;
   if (event.target.closest('.bbox-label-select')) return;
   const boxEl = event.target.closest('.bbox');
   if (!boxEl) return;
   event.preventDefault();
   const idx = Number(boxEl.dataset.index);
   state.selectedBBoxIndex = idx;
+  state.viewerFocus = idx;
   updateBBoxEditUI();
   const det = state.analysis.detections[idx];
   const rect = $('bboxLayer').getBoundingClientRect();
@@ -1057,6 +1115,10 @@ function handleBBoxPointerMove(event) {
     b.h = clamp(drag.initial.h + dy, minSize, 100 - drag.initial.y);
   }
 
+  if (Math.abs(dx) + Math.abs(dy) > 0.05) {
+    markHumanEdited(state.analysis.detections[drag.index]);
+    drag.changed = true;
+  }
   state.analysis.detections[drag.index].bbox = {
     x: round2(b.x),
     y: round2(b.y),
@@ -1064,12 +1126,15 @@ function handleBBoxPointerMove(event) {
     h: round2(b.h)
   };
   renderBBoxes();
-  if (state.reportDraft) renderReportPreview();
 }
 
 function endBBoxPointerAction() {
   if (!state.bboxDrag) return;
+  const changed = state.bboxDrag.changed;
   state.bboxDrag = null;
+  if (!changed) return;
+  syncDetectionDerivedData();
+  renderStats(); renderRightPanel(); renderBBoxes();
   if (state.reportDraft) renderReportPreview();
   upsertCurrentScanRecord();
   showToast(t('bboxUpdated'));
@@ -1098,28 +1163,161 @@ function updateImageFilter() {
   $('imageWrap').style.setProperty('--contrast', c.toFixed(2));
 }
 
-function setZoom(value) {
-  state.zoom = Math.max(0.7, Math.min(1.6, value));
-  $('imageWrap').style.setProperty('--zoom', state.zoom.toFixed(2));
-  $('zoomText').textContent = `${Math.round(state.zoom * 100)}%`;
+// Viewer-only state: no change to normalized BBox coordinates or backend API.
+function viewerKey(det, idx) { return det.detectionId || `view-${idx}`; }
+function resetViewerSelection() { state.viewerHidden.clear(); state.viewerFocus = -1; }
+function updateViewerControls() {
+  ['viewerFit','viewerReset','viewerOpacity','zoomIn','zoomOut'].forEach(id => $(id).disabled = !state.hasAnalysis);
+  $('viewerFull').disabled = !document.fullscreenEnabled;
+  $('viewerFull').setAttribute('aria-pressed', String(!!document.fullscreenElement));
+  $('viewerFull').textContent = t(document.fullscreenElement ? 'viewerExitFull' : 'viewerFull');
+}
+function updateViewerCards() {
+  document.querySelectorAll('[data-viewer-index]').forEach(card => {
+    const idx = Number(card.dataset.viewerIndex), det = state.analysis.detections[idx];
+    if (!det) return;
+    const hidden = state.viewerHidden.has(viewerKey(det, idx));
+    card.classList.toggle('viewer-card-focused', state.viewerFocus === idx);
+    const btn = card.querySelector('[data-viewer-hide]');
+    btn.disabled = state.bboxEditMode;
+    btn.textContent = t(hidden ? 'viewerShow' : 'viewerHide');
+    btn.setAttribute('aria-pressed', String(hidden));
+  });
+}
+function setZoom(value, anchor) {
+  if (!state.hasAnalysis || state.bboxDrag) return;
+  const stage = $('xrayStage'), wrap = $('imageWrap');
+  const sr = stage.getBoundingClientRect(), old = wrap.getBoundingClientRect();
+  const x = anchor?.clientX ?? (sr.left + stage.clientWidth / 2);
+  const y = anchor?.clientY ?? (sr.top + stage.clientHeight / 2);
+  const fx = old.width ? clamp((x - old.left) / old.width, 0, 1) : .5;
+  const fy = old.height ? clamp((y - old.top) / old.height, 0, 1) : .5;
+  state.zoom = Math.round(clamp(value, .5, 4) * 100) / 100;
   updateZoomStageState();
+  const now = wrap.getBoundingClientRect();
+  stage.scrollLeft += now.left + fx * now.width - x;
+  stage.scrollTop += now.top + fy * now.height - y;
+}
+function updateZoomStageState() {
+  const stage = $('xrayStage'), img = $('xrayImage'), wrap = $('imageWrap'), surface = $('viewerSurface');
+  stage.classList.remove('fit-100','zoom-scroll');
+  $('zoomText').textContent = `${Math.round(state.zoom * 100)}%`;
+  updateViewerControls();
+  if (!state.hasAnalysis || !img.naturalWidth || !img.naturalHeight || !stage.clientWidth || !stage.clientHeight) return;
+  // Reserve padding and scrollbar space at every scale to keep fit size stable.
+  const width = Math.max(1, stage.offsetWidth - 50), height = Math.max(1, stage.offsetHeight - 50);
+  const fit = Math.min(width / img.naturalWidth, height / img.naturalHeight);
+  const w = Math.max(1, img.naturalWidth * fit * state.zoom);
+  const h = Math.max(1, img.naturalHeight * fit * state.zoom);
+  wrap.style.width = `${w}px`; wrap.style.height = `${h}px`;
+  surface.style.width = `${Math.max(stage.clientWidth, Math.ceil(w + 24))}px`;
+  surface.style.height = `${Math.max(stage.clientHeight, Math.ceil(h + 24))}px`;
+  layoutViewerLabels();
+}
+function layoutViewerLabels() {
+  const layer = $('bboxLayer');
+  if (!layer || !layer.clientWidth || !layer.clientHeight) return;
+  const W = layer.clientWidth, H = layer.clientHeight, root = layer.getBoundingClientRect();
+  const boxes = [...layer.querySelectorAll('.bbox')].sort((a,b) => Number(b.matches('.selected,.viewer-focused')) - Number(a.matches('.selected,.viewer-focused')));
+  const used = [];
+  for (const box of boxes) {
+    const tag = box.querySelector('.viewer-tag'); if (!tag) continue;
+    tag.style.visibility = 'visible'; tag.style.left = '0px'; tag.style.top = '0px';
+    tag.style.maxWidth = `${Math.max(1,W)}px`;
+    const r = box.getBoundingClientRect(), w = tag.offsetWidth, h = tag.offsetHeight;
+    const bx = r.left - root.left + box.clientLeft, by = r.top - root.top + box.clientTop;
+    const x = clamp(bx,0,Math.max(0,W-w));
+    const candidates = [by-h-4,by+3,by+r.height+4];
+    for(let k=1;k<=boxes.length;k++) { candidates.push(by-h-4-k*(h+3),by+3+k*(h+3)); }
+    let place = null;
+    for (const rawY of candidates) {
+      const y=clamp(rawY,0,Math.max(0,H-h));
+      if(!used.some(p=>x < p.x+p.w+3 && x+w+3 > p.x && y < p.y+p.h+3 && y+h+3 > p.y)) { place={x,y,w,h}; break; }
+    }
+    if (!place) { tag.style.visibility='hidden'; continue; }
+    used.push(place); tag.style.left=`${place.x-bx}px`; tag.style.top=`${place.y-by}px`;
+  }
+}
+// Ctrl + left-drag scrolls the shared image/BBox surface without editing annotations.
+function setupCtrlViewerPan(stage) {
+  let pan = null;
+  const canPan = () => state.hasAnalysis && !state.bboxDrag &&
+    (stage.scrollWidth > stage.clientWidth + 1 || stage.scrollHeight > stage.clientHeight + 1);
+  const showGrab = ctrl => stage.classList.toggle('ctrl-pan-ready', !!ctrl && canPan());
+  const finish = (event) => {
+    if (!pan || (event?.pointerId != null && event.pointerId !== pan.id)) return;
+    const id = pan.id;
+    pan = null;
+    stage.classList.remove('ctrl-panning');
+    if (stage.hasPointerCapture(id)) stage.releasePointerCapture(id);
+  };
+  // Capture phase runs before the legacy BBox mousedown handler.
+  stage.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'mouse' || e.button !== 0 || !e.ctrlKey || !canPan() || pan ||
+        !e.target.closest('#viewerSurface') || e.target.closest('select,input,button')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    pan = {id:e.pointerId, x:e.clientX, y:e.clientY, left:stage.scrollLeft, top:stage.scrollTop};
+    stage.setPointerCapture(e.pointerId);
+    stage.classList.add('ctrl-panning');
+  }, true);
+  stage.addEventListener('pointermove', e => {
+    showGrab(e.ctrlKey);
+    if (!pan || e.pointerId !== pan.id) return;
+    if (!e.ctrlKey || !(e.buttons & 1) || !canPan()) { finish(e); return; }
+    e.preventDefault();
+    stage.scrollLeft = pan.left - (e.clientX - pan.x);
+    stage.scrollTop = pan.top - (e.clientY - pan.y);
+  });
+  for (const type of ['pointerup','pointercancel','lostpointercapture']) {
+    stage.addEventListener(type, finish);
+  }
+  stage.addEventListener('dragstart', e => { if (pan || e.ctrlKey) e.preventDefault(); });
+  window.addEventListener('keydown', e => { if (e.key === 'Control') showGrab(true); });
+  window.addEventListener('keyup', e => {
+    if (e.key === 'Control') { finish(); showGrab(false); }
+  });
+  window.addEventListener('blur', () => { finish(); showGrab(false); });
+  // Suppress simultaneous zoom while a pan gesture is active.
+  stage.addEventListener('wheel', e => {
+    if (pan) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, {capture:true, passive:false});
+  for (const id of ['viewerFit','viewerReset','viewerFull']) {
+    $(id).addEventListener('click', () => { finish(); showGrab(false); }, true);
+  }
 }
 
-function updateZoomStageState() {
-  const stage = $('xrayStage');
-  if (!stage) return;
-  stage.classList.remove('fit-100', 'zoom-scroll');
-  if (!state.hasAnalysis) return;
-
-  // 100% and below: keep the whole X-ray centered in the visible frame.
-  // Above 100%: enable scrolling so the enlarged image can be inspected.
-  if (state.zoom <= 1.001) {
-    stage.classList.add('fit-100');
-    stage.scrollTop = 0;
-    stage.scrollLeft = 0;
-  } else {
-    stage.classList.add('zoom-scroll');
-  }
+function setupAdvancedViewer() {
+  const stage=$('xrayStage'), img=$('xrayImage');
+  setupCtrlViewerPan(stage);
+  let frame=0;
+  const scheduleLayout=()=>{ if (!frame) frame=requestAnimationFrame(()=>{frame=0;updateZoomStageState();}); };
+  img.addEventListener('load',scheduleLayout);
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(scheduleLayout).observe(stage);
+  window.addEventListener('resize',scheduleLayout);
+  $('viewerFit').addEventListener('click',()=>{setZoom(1);stage.scrollLeft=stage.scrollTop=0;});
+  $('viewerReset').addEventListener('click',()=>{
+    $('brightnessRange').value=50;
+    $('contrastRange').value=50;
+    $('viewerOpacity').value=$('viewerOpacity').defaultValue;
+    $('viewerOpacity').dispatchEvent(new Event('input', {bubbles:true}));
+    updateImageFilter();
+    setZoom(1);
+    stage.scrollLeft=stage.scrollTop=0;
+  });
+  $('viewerFull').addEventListener('click',async()=>{try{if(document.fullscreenElement) await document.exitFullscreen();else await stage.closest('.viewer-panel').requestFullscreen();}catch(e){showToast(t('viewerFullError'));}});
+  document.addEventListener('fullscreenchange',()=>{updateViewerControls();scheduleLayout();});
+  $('viewerOpacity').addEventListener('input',()=>{const v=Number($('viewerOpacity').value);stage.style.setProperty('--viewer-fill',v/100);$('viewerOpacityValue').value=`${v}%`;});
+  stage.addEventListener('wheel',e=>{if(e.ctrlKey&&state.hasAnalysis){e.preventDefault();setZoom(state.zoom+(e.deltaY<0?.1:-.1),e);}}, {passive:false});
+  $('abnormalList').addEventListener('click',e=>{
+    const btn=e.target.closest('[data-viewer-focus],[data-viewer-hide]'); if(!btn)return;
+    const idx=Number(btn.dataset.viewerFocus??btn.dataset.viewerHide),det=state.analysis.detections[idx]; if(!det)return;
+    const key=viewerKey(det,idx);
+    if(btn.hasAttribute('data-viewer-hide')) {if(state.bboxEditMode)return;if(state.viewerHidden.has(key))state.viewerHidden.delete(key);else state.viewerHidden.add(key);}
+    else {state.viewerHidden.delete(key);state.viewerFocus=idx;if(state.bboxEditMode)state.selectedBBoxIndex=idx;}
+    renderBBoxes();updateBBoxEditUI();updateViewerCards();
+    if(btn.hasAttribute('data-viewer-focus')) {const box=$('bboxLayer').querySelector(`[data-index="${idx}"]`);if(box){const b=box.getBoundingClientRect(),s=stage.getBoundingClientRect();stage.scrollLeft+=b.left+b.width/2-s.left-stage.clientWidth/2;stage.scrollTop+=b.top+b.height/2-s.top-stage.clientHeight/2;}}
+  });
 }
 
 function isPngFile(file) {
@@ -1270,6 +1468,9 @@ async function rerunAnalysis() {
     await applyBackendPrediction(next, modelFile);
 
     state.analysis = next;
+    resetViewerSelection();
+    state.bboxEditMode = false;
+    state.selectedBBoxIndex = -1;
     state.reportDraft = null;
     state.reportGeneratedSourceKey = '';
     reportImageCache = { src: '', image: null, promise: null };
@@ -1734,25 +1935,18 @@ function analysisStorageKey() {
 
 function createReportDraft(forceFresh = false) {
   if (!state.hasAnalysis) return null;
-  if (!forceFresh) {
-    try {
-      const saved = localStorage.getItem(analysisStorageKey());
-      if (saved) return JSON.parse(saved);
-    } catch (err) {
-      console.warn('load saved report failed', err);
-    }
-  }
   const m = state.analysis.metadata || {};
   const detections = state.analysis.detections || [];
-  const highCount = detections.filter(d => d.score >= 80 || d.severity === 'high').length;
+  const ai = aiDetections(detections);
+  const highCount = ai.filter(d => d.score >= 80).length;
   const score = state.analysis.stats.avgConfidence;
-  const risk = score >= 80 ? t('riskHigh') : score >= 60 ? t('riskMedium') : t('riskLow');
+  const risk = !ai.length ? '--' : score >= 80 ? t('riskHigh') : score >= 60 ? t('riskMedium') : t('riskLow');
   const findingLines = detections.length
-    ? detections.map((det, i) => `${i + 1}. ${label(det)} (${det.score}%) - ${side(det)}。${note(det)}`).join('\n')
+    ? detections.map((det, i) => `${i + 1}. ${label(det)} (${annotationScore(det)}) - ${side(det)}。${note(det)}`).join('\n')
     : (state.lang === 'en' ? 'No candidate regions were returned by the model.' : '模型目前沒有回傳候選區域。');
   const summary = state.lang === 'en'
-    ? `AI returned ${detections.length} candidate region(s). The highest confidence is ${score}/100, with ${highCount} high-confidence finding(s).`
-    : `AI 模型回傳 ${detections.length} 個候選區域，最高信心分數為 ${score}/100，其中 ${highCount} 項屬高信心候選。`;
+    ? `AI candidates: ${ai.length}; human annotations: ${detections.length - ai.length}. Highest unedited AI confidence: ${score}; high-confidence candidates: ${highCount}.`
+    : `AI 原始候選框 ${ai.length} 個；人工標註 ${detections.length - ai.length} 個。未修改 AI 候選的最高信心分數：${score}；高信心候選 ${highCount} 個。`;
   const rec = highCount > 0
     ? (state.lang === 'en' ? 'Review the marked candidate regions with the original image and clinical context. This output is not a diagnosis.' : 'AI 候選區域應由合格醫療專業人員結合臨床資訊確認，不可單獨作為診斷。')
     : (state.lang === 'en' ? 'Continue routine clinical follow-up and confirm the AI-marked regions if needed.' : '建議依臨床流程持續追蹤，必要時再針對 AI 標記區域進行確認。');
@@ -1800,10 +1994,10 @@ function updateReportActionButtons() {
   const alreadyGenerated = hasGeneratedReportForCurrentFile();
 
   generateBtn.disabled = !hasFile || alreadyGenerated;
-  editBtn.disabled = !hasFile || !alreadyGenerated;
+  editBtn.disabled = !hasFile;
 
   generateBtn.classList.toggle('is-generated', alreadyGenerated);
-  editBtn.classList.toggle('is-disabled', !hasFile || !alreadyGenerated);
+  editBtn.classList.toggle('is-disabled', !hasFile);
 
   generateBtn.textContent = alreadyGenerated ? t('reportGeneratedButton') : t('generateReport');
   editBtn.textContent = t('editReport');
@@ -1849,7 +2043,7 @@ async function openExistingReportForEdit() {
   }
   if (!hasGeneratedReportForCurrentFile()) {
     updateReportActionButtons();
-    showToast(t('generateOnceFirst'));
+    await generateReportOnce();
     return;
   }
   if (!state.reportDraft) state.reportDraft = createReportDraft(false) || createReportDraft(true);
@@ -1889,6 +2083,7 @@ function populateReportEditor() {
   $('reportExamInput').value = state.reportDraft.examName || '';
   $('reportSummaryInput').value = state.reportDraft.summary || '';
   $('reportFindingsInput').value = state.reportDraft.findings || '';
+  $('reportImpressionInput').value = state.reportDraft.impression || '';
   $('reportRecommendationInput').value = state.reportDraft.recommendation || '';
   $('reportDoctorInput').value = state.reportDraft.doctor || state.doctor;
   $('reportNoteInput').value = state.reportDraft.note || '';
@@ -1903,6 +2098,7 @@ function syncReportDraftFromEditor() {
   state.reportDraft.examName = $('reportExamInput').value.trim();
   state.reportDraft.summary = $('reportSummaryInput').value.trim();
   state.reportDraft.findings = $('reportFindingsInput').value.trim();
+  state.reportDraft.impression = $('reportImpressionInput').value.trim();
   state.reportDraft.recommendation = $('reportRecommendationInput').value.trim();
   state.reportDraft.doctor = $('reportDoctorInput').value.trim() || state.doctor;
   state.reportDraft.note = $('reportNoteInput').value.trim();
@@ -1961,7 +2157,7 @@ function ensureReportMediaState() {
   };
 
   media.zooms = dets.map((det, idx) => {
-    const match = prevZooms.find(z => z && z.detectionId && det.detectionId && z.detectionId === det.detectionId) || prevZooms[idx] || {};
+    const match = prevZooms.find(z => z && z.detectionId && det.detectionId && z.detectionId === det.detectionId) || (!det.detectionId ? prevZooms[idx] : null) || {};
     return {
       detectionId: det.detectionId || `det-${idx}`,
       sourceType: det.sourceType || 'auto',
@@ -1970,16 +2166,8 @@ function ensureReportMediaState() {
     };
   });
 
-  const hasAutoDetections = dets.some(det => (det.sourceType || 'auto') === 'auto');
-  const visibleAutoCount = media.zooms.filter((z, idx) => z.visible !== false && (dets[idx]?.sourceType || 'auto') === 'auto').length;
-  if (hasAutoDetections && visibleAutoCount === 0) {
-    media.zooms = media.zooms.map((z, idx) => ({
-      ...z,
-      visible: (dets[idx]?.sourceType || 'auto') === 'auto' ? true : z.visible !== false
-    }));
-  }
 
-  media.extras = [];
+  media.extras = Array.isArray(media.extras) ? media.extras : [];
 
   if (!reportPhotoExists(media.selectedKey)) {
     if (media.main.visible) media.selectedKey = 'main';
@@ -2091,8 +2279,8 @@ function handleReportPreviewPhotoClick(event) {
 async function handleReportExtraPhotoUpload(event) {
   const input = event.currentTarget || event.target;
   if (!input || input.dataset.processing === '1') return;
-  const selectedFiles = Array.from(input.files || []);
-  if (!selectedFiles.length) return;
+  const selectedFiles = Array.from(input.files || []).filter(file => /^image\/(png|jpeg|webp)$/i.test(file.type) && file.size <= 10 * 1024 * 1024);
+  if (!selectedFiles.length) { input.value = ''; showToast(t('reportPhotoDuplicate')); return; }
   if (!state.reportDraft) state.reportDraft = createReportDraft(false) || createReportDraft(true);
   const media = ensureReportMediaState();
   const existingKeys = new Set((media.extras || []).map(item => item.sourceKey).filter(Boolean));
@@ -2159,8 +2347,10 @@ function deleteSelectedReportPhoto() {
 function renderReportExtraPhotos() {
   const section = $('reportExtraPhotosSection');
   const grid = $('previewExtraPhotoGrid');
-  if (section) section.style.display = 'none';
-  if (grid) grid.innerHTML = '';
+  const media = ensureReportMediaState();
+  const extras = (media?.extras || []).filter(item => item.visible !== false && /^data:image\/(png|jpeg|webp);base64,/i.test(item.src || ''));
+  if (section) section.style.display = extras.length ? '' : 'none';
+  if (grid) grid.innerHTML = extras.map(item => `<article class="zoom-card report-photo-card" data-photo-key="extra-${escapeHtml(item.id)}"><div class="zoom-card-head"><strong>${escapeHtml(item.name)}</strong><span data-photo-scale-label>${item.scale}%</span></div><div class="report-photo-frame" style="height:${Math.round(160 * item.scale / 100)}px"><img src="${escapeHtml(item.src)}" alt="${escapeHtml(item.name)}" style="width:100%;height:100%;object-fit:contain;transform:scale(${item.scale / 100})" /></div></article>`).join('');
 }
 
 async function renderReportPreview() {
@@ -2188,11 +2378,13 @@ async function renderReportPreview() {
   $('previewModality').textContent = m.modality || '--';
   $('previewResolution').textContent = `${m.rows || '--'} × ${m.columns || '--'}`;
   $('previewDoctor').textContent = state.reportDraft.doctor || state.doctor;
-  $('previewScore').textContent = `${score}/100`;
+  $('previewScore').textContent = score === '--' ? '--' : `${score}/100`;
   $('previewDetectedCount').textContent = String(detections.length);
   $('previewRiskLevel').textContent = state.reportDraft.riskLevel || '--';
+  $('annotationChangeNotice').hidden = !state.reportDraft.annotationsChanged;
   renderReportTextWithPageBreaks($('previewSummary'), state.reportDraft.summary || '');
   renderReportTextWithPageBreaks($('previewFindings'), state.reportDraft.findings || '', { lines: true });
+  renderReportTextWithPageBreaks($('previewClinicalImpression'), state.reportDraft.impression || '');
   renderReportTextWithPageBreaks($('previewRecommendation'), state.reportDraft.recommendation || '');
   renderReportTextWithPageBreaks($('previewNote'), state.reportDraft.note || '');
   $('previewGeneratedAt').textContent = state.reportDraft.createdAt || '--';
@@ -2258,7 +2450,7 @@ function renderReportZoomGrid(sourceImage) {
     if (cfg.visible === false) return '';
     const src = createZoomedCrop(det, img);
     const key = `zoom-${idx}`;
-    return `<article class="zoom-card report-photo-card ${media.selectedKey === key ? 'selected' : ''}" data-photo-key="${key}"><div class="zoom-card-head"><strong>${escapeHtml(label(det))}</strong><span>${det.score}% · <i data-photo-scale-label>${cfg.scale}%</i></span></div><div class="report-photo-frame" style="height:${Math.round(160 * cfg.scale / 100)}px"><img src="${src}" alt="crop ${idx + 1}" style="width:100%;height:100%;object-fit:contain;transform:scale(${cfg.scale / 100});transform-origin:center" /></div><p>${escapeHtml(side(det))}</p></article>`;
+    return `<article class="zoom-card report-photo-card ${media.selectedKey === key ? 'selected' : ''}" data-photo-key="${key}"><div class="zoom-card-head"><strong>${escapeHtml(label(det))}</strong><span>${annotationScore(det)} · <i data-photo-scale-label>${cfg.scale}%</i></span></div><div class="report-photo-frame" style="height:${Math.round(160 * cfg.scale / 100)}px"><img src="${src}" alt="crop ${idx + 1}" style="width:100%;height:100%;object-fit:contain;transform:scale(${cfg.scale / 100});transform-origin:center" /></div><p>${escapeHtml(side(det))}</p></article>`;
   }).join('');
 }
 
@@ -2398,7 +2590,7 @@ function getBBoxPixelsInViewer(det, canvasW, canvasH, sourceImage) {
 
 function drawReportBBox(ctx, det, canvasW, canvasH, sourceImage) {
   const b = getBBoxPixelsInViewer(det, canvasW, canvasH, sourceImage);
-  const color = severityClass(det) === 'high' ? '#ff5574' : '#ffb81f';
+  const color = isHumanAnnotation(det) ? '#37cbb7' : severityClass(det) === 'high' ? '#ff5574' : '#ffb81f';
   ctx.strokeStyle = color;
   ctx.lineWidth = Math.max(3, canvasW / 450);
   ctx.fillStyle = color;
@@ -2410,7 +2602,7 @@ function drawReportBBox(ctx, det, canvasW, canvasH, sourceImage) {
   ctx.fillRect(b.x, tagY, tagW, tagH);
   ctx.fillStyle = '#ffffff';
   ctx.font = `bold ${Math.max(16, canvasW / 62)}px sans-serif`;
-  ctx.fillText(`${label(det)} ${det.score}%`, b.x + 8, tagY + tagH * 0.68);
+  ctx.fillText(`${label(det)} ${annotationScore(det)}`, b.x + 8, tagY + tagH * 0.68);
 }
 
 function createAnnotatedReportImage(sourceImage) {
@@ -2472,7 +2664,7 @@ function createZoomedCrop(det, sourceImage) {
   const ry = drawY + ((b.y - sy) / sh) * drawH;
   const rw = (b.w / sw) * drawW;
   const rh = (b.h / sh) * drawH;
-  const color = severityClass(det) === 'high' ? '#ff5574' : '#ffb81f';
+  const color = isHumanAnnotation(det) ? '#37cbb7' : severityClass(det) === 'high' ? '#ff5574' : '#ffb81f';
 
   ctx.strokeStyle = color;
   ctx.lineWidth = 4;
@@ -2482,7 +2674,7 @@ function createZoomedCrop(det, sourceImage) {
   ctx.fillRect(8, 8, tagW, 28);
   ctx.fillStyle = '#fff';
   ctx.font = 'bold 16px sans-serif';
-  ctx.fillText(`${label(det)} ${det.score}%`, 16, 28);
+  ctx.fillText(`${label(det)} ${annotationScore(det)}`, 16, 28);
 
   try {
     return canvas.toDataURL('image/png');
@@ -2495,7 +2687,7 @@ function createZoomedCrop(det, sourceImage) {
 function saveReportDraft() {
   if (!state.hasAnalysis) return showToast(t('uploadFirst'));
   syncReportDraftFromEditor();
-  localStorage.setItem(analysisStorageKey(), JSON.stringify(state.reportDraft));
+  // Keep medical report contents in the current browser session only.
   upsertCurrentScanRecord();
   renderScanHistory();
   showToast(t('reportSaved'));
@@ -2568,4 +2760,8 @@ function escapeHtml(str) {
 }
 
 
+Object.assign(I18N.zh, { manualAnnotation:'人工標註', refreshFindings:'更新標註摘要', refreshFindingsConfirm:'以目前標註重新生成摘要與標註清單？這會覆蓋這兩欄的文字。', reportSaved:'報告已儲存於本次工作階段，可從掃描歷史重新開啟。關閉分頁前請匯出。', reportFindingsLabel:'AI 與人工標註', reportFindingsSection:'AI 與人工標註', imageHint:'僅支援 PNG / JPG / JPEG；上傳後呼叫後端模型。', pdfLibMissing:'PDF 套件未載入，請確認網路連線。', pdfGenerating:'正在產生 PDF…', hospitalSubtitle:'研究用途｜非臨床診斷', reportPhotoDuplicate:'沒有可新增的照片或照片已存在。', annotationChangeNotice:'標註已變更，請檢查報告文字，或按「更新標註摘要」。' });
+Object.assign(I18N.en, { manualAnnotation:'Human annotation', refreshFindings:'Refresh annotation summary', refreshFindingsConfirm:'Replace the summary and findings text with the current annotations?', reportSaved:'Saved in this session. Reopen from scan history; export before closing the tab.', reportFindingsLabel:'AI and human annotations', reportFindingsSection:'AI and human annotations', imageHint:'PNG / JPG / JPEG only; uploads call the backend model.', pdfLibMissing:'PDF libraries unavailable. Check your connection.', pdfGenerating:'Generating PDF…', hospitalSubtitle:'Research only | Not for clinical diagnosis', reportPhotoDuplicate:'No new photos or photos already exist.', annotationChangeNotice:'Annotations changed. Review report text or refresh the annotation summary.' });
+Object.assign(I18N.zh,{viewerFit:'適應視窗',viewerReset:'重設影像',viewerFull:'全螢幕',viewerExitFull:'離開全螢幕',viewerOpacity:'框內填色',viewerHint:'Ctrl + 滾輪縮放；Ctrl + 左鍵拖曳平移（影像超出視窗時）。',viewerLocate:'定位框選',viewerHide:'隱藏框選',viewerShow:'顯示框選',viewerFullError:'瀏覽器無法開啟全螢幕。'});
+Object.assign(I18N.en,{viewerFit:'Fit',viewerReset:'Reset image',viewerFull:'Full screen',viewerExitFull:'Exit full screen',viewerOpacity:'Box fill',viewerHint:'Ctrl + wheel to zoom; Ctrl + left-drag to pan enlarged images. Locate crowded labels from the findings list. Hide affects the viewer only.',viewerLocate:'Locate',viewerHide:'Hide box',viewerShow:'Show box',viewerFullError:'Full screen is unavailable.'});
 init();

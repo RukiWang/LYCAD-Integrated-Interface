@@ -10,7 +10,7 @@
 <body class="lycad-engineer compare-page">
 <header class="topbar">
 <div class="brand"><div class="brand-mark" aria-hidden="true"><span></span><span></span><span></span><span></span></div><div><strong>LYCAD</strong><small>模型比較中心</small></div></div>
-<nav class="lycad-nav" aria-label="LYCAD 工作區"><a href="/" target="_blank" rel="noopener">醫師端</a><a href="/engineer">工程師端</a><a href="/static/compare.html" aria-current="page">模型比較</a></nav><a class="lycad-docs" href="/docs" target="_blank" rel="noopener">API 文件 ↗</a>
+<nav class="lycad-nav" aria-label="LYCAD 工作區"><a href="/" target="_blank" rel="noopener">診斷端</a><a href="/engineer">醫師端</a><a href="/static/compare.html" aria-current="page">模型比較</a></nav><a class="lycad-docs" href="/docs" target="_blank" rel="noopener">API 文件 ↗</a>
 </header>
 <main>
 <section class="panel intro"><div class="section-title"><div><p class="eyebrow">MODEL BENCHMARK</p><h1>五種模型效能比較</h1></div><button type="button" id="compareRefresh" class="secondary">重新讀取資料</button></div><p class="muted">讀取後端已有的模型驗證紀錄；比較不會切換正式模型、修改推論參數或重新訓練。</p><p id="compareStatus" role="status" aria-live="polite" class="message">讀取模型資料中…</p></section>
@@ -20,5 +20,5 @@
 <section class="panel"><div class="section-title"><div><p class="eyebrow">PER-CLASS AVERAGE PRECISION</p><h2>各類別 AP 比較</h2></div><label class="compare-select">AP 指標<select id="apSelect"><option value="ap50">AP@50</option><option value="ap50_95">AP@50:95</option></select></label></div><div id="compareAP" class="table-wrap"><p class="muted">讀取中…</p></div><p class="muted">依 class_id 對齊資料，缺少的數據顯示 —，不以零或假資料替代。</p></section>
 <section class="panel"><div class="section-title"><div><p class="eyebrow">EVALUATION CONTEXT</p><h2>驗證資料來源與條件</h2></div></div><div id="compareSources" class="table-wrap"><p class="muted">讀取中…</p></div><p class="muted">若資料集、驗證設定或來源不同，結果未必可直接比較；模型選擇需另行驗證，不應只依單一指標決定。</p></section>
 <footer>LYCAD · 本系統僅供研究與輔助判讀，不作為正式醫療診斷依據。</footer>
-</main><script src="/static/compare.js?v=phase03-1"></script>
+</main><script src="/static/compare.js?v=phase03-mb-1"></script>
 </body></html>

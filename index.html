@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>LYCAD Chest X-ray Detector</title>
-  <link rel="stylesheet" href="/static/style.css?v=phase02-1" />
+  <link rel="stylesheet" href="/static/style.css?v=viewer-ctrl-1" />
   <link rel="stylesheet" href="/static/theme.css?v=phase02-1">
 </head>
 <body class="lycad-doctor">
@@ -17,7 +17,7 @@
           <small><span class="nav-zh">胸腔影像分析</span><span class="nav-en">X-ray analysis</span></small>
         </div>
       </div>
-      <nav class="lycad-nav" aria-label="LYCAD 工作區"><a href="/" aria-current="page"><span class="nav-zh">醫師端</span><span class="nav-en">Doctor</span></a><a href="/engineer" target="_blank" rel="noopener" title="在新分頁開啟"><span class="nav-zh">工程師端</span><span class="nav-en">Engineer</span></a></nav>
+      <nav class="lycad-nav" aria-label="LYCAD 工作區"><a href="/" aria-current="page"><span class="nav-zh">診斷端</span><span class="nav-en">Diagnostic</span></a><a href="/engineer" target="_blank" rel="noopener" title="在新分頁開啟"><span class="nav-zh">醫師端</span><span class="nav-en">Physician</span></a></nav>
       <label class="search-box" for="searchInput">
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m21 21-4.35-4.35m1.35-5.65a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z"></path></svg>
         <input id="searchInput" data-i18n-placeholder="searchPlaceholder" placeholder="搜尋本次工作階段 ID..." type="search" autocomplete="off" />
@@ -87,17 +87,26 @@
             <label class="upload-btn" for="imageInput"><svg viewBox="0 0 24 24"><path d="M12 3v12"></path><path d="m7 8 5-5 5 5"></path><path d="M5 21h14"></path></svg><span data-i18n="uploadDicom">上傳檔案</span></label>
             <input id="imageInput" type="file" accept=".png,.jpg,.jpeg,image/png,image/jpeg" hidden />
             <button class="primary-btn" id="rerunBtn" type="button"><span>↻</span><span data-i18n="rerun">重新分析</span></button>
-            
-            
-            
+            <button class="ghost-btn" id="bboxEditToggle" type="button" data-i18n="bboxEdit" aria-pressed="false">編輯 BBox</button>
+            <button class="ghost-btn" id="bboxAddBtn" type="button" data-i18n="bboxAdd" disabled>新增 BBox</button>
+            <button class="ghost-btn" id="bboxDeleteBtn" type="button" data-i18n="bboxDelete" disabled>刪除 BBox</button>
           </div>
+        </div>
+        <div class="viewer-tools" role="group" aria-label="Image viewer tools">
+          <button class="ghost-btn" id="viewerFit" type="button" data-i18n="viewerFit">適應視窗</button>
+          <button class="ghost-btn" id="viewerReset" type="button" data-i18n="viewerReset">重設影像</button>
+          <button class="ghost-btn" id="viewerFull" type="button" aria-pressed="false" data-i18n="viewerFull">全螢幕</button>
+          <label class="viewer-opacity"><span data-i18n="viewerOpacity">框內填色</span><input id="viewerOpacity" type="range" min="0" max="30" value="10" aria-label="Bounding box fill opacity"><output id="viewerOpacityValue">10%</output></label>
+          <span class="viewer-hint" data-i18n="viewerHint">Ctrl + 滾輪縮放；Ctrl + 左鍵拖曳平移（影像超出視窗時）。</span>
         </div>
         <div class="bbox-edit-guide" id="bboxEditGuide" data-i18n="bboxEditGuide">開啟 BBox 編輯後，可拖拉方框或拖曳角點調整大小。</div>
 
         <div class="xray-stage empty-state" id="xrayStage">
+          <div class="viewer-surface" id="viewerSurface">
           <div class="image-wrap" id="imageWrap">
             <img id="xrayImage" alt="影像檔 chest x-ray preview" />
             <div class="bbox-layer" id="bboxLayer"></div>
+          </div>
           </div>
           <label class="drop-hint" for="imageInput">
             <strong data-i18n="uploadDicom">上傳檔案</strong>
@@ -162,6 +171,7 @@
           <label class="form-row"><span data-i18n="reportExamLabel">檢查名稱</span><input id="reportExamInput" type="text" /></label>
           <label class="form-row"><span data-i18n="reportSummaryLabel">摘要</span><textarea id="reportSummaryInput" rows="3"></textarea></label>
           <label class="form-row"><span data-i18n="reportFindingsLabel">AI 偵測重點</span><textarea id="reportFindingsInput" rows="7"></textarea></label>
+          <label class="form-row"><span data-i18n="reportImpressionLabel">影像學印象</span><textarea id="reportImpressionInput" rows="4"></textarea></label>
           <label class="form-row"><span data-i18n="reportRecommendationLabel">建議</span><textarea id="reportRecommendationInput" rows="4"></textarea></label>
           <label class="form-row"><span data-i18n="reportDoctorLabel">簽署醫師</span><input id="reportDoctorInput" type="text" /></label>
           <div class="form-row signature-editor-row">
@@ -184,10 +194,18 @@
                 <input id="reportPhotoScaleInput" type="range" min="60" max="150" step="5" value="100" />
                 <em id="reportPhotoScaleValue">100%</em>
               </label>
+              <div class="report-photo-tool-actions">
+                <button class="ghost-btn" type="button" id="reportAddPhotoBtn" data-i18n="reportAddPhoto">新增照片</button>
+                <button class="ghost-btn" type="button" id="reportDeletePhotoBtn" data-i18n="reportDeletePhoto">刪除照片</button>
+                <input type="file" id="reportExtraPhotoInput" accept="image/png,image/jpeg,image/webp" multiple hidden />
+              </div>
               <p class="report-photo-hint" data-i18n="reportPhotoHint">點選右側報告中的照片後，可手動調整大小。</p>
             </div>
           </div>
+          <p id="annotationChangeNotice" data-i18n="annotationChangeNotice" hidden role="status" style="color:var(--muted)">標註已變更，請檢查報告文字。</p>
           <div class="editor-bottom-actions">
+            <button class="ghost-btn" type="button" id="reportPreviewBtn" data-i18n="refreshPreview">更新預覽</button>
+            <button class="ghost-btn" type="button" id="reportRefreshFindingsBtn" data-i18n="refreshFindings">更新標註摘要</button>
           </div>
         </section>
 
@@ -201,7 +219,7 @@
                     <svg viewBox="0 0 64 64"><rect x="4" y="4" width="56" height="56" rx="18" fill="#10d1c1"/><circle cx="24" cy="24" r="4" fill="#083239"/><circle cx="40" cy="24" r="4" fill="#083239"/><circle cx="24" cy="40" r="4" fill="#083239"/><circle cx="40" cy="40" r="4" fill="#083239"/></svg>
                   </div>
                   <div>
-                    <div class="report-brand-line">LYCAD GENERAL HOSPITAL</div>
+                    <div class="report-brand-line">LYCAD RESEARCH SYSTEM</div>
                     <p class="report-hospital-sub" data-i18n="hospitalSubtitle">AI Chest Imaging Center</p>
                   </div>
                 </div>
@@ -243,8 +261,12 @@
             </section>
 
             <section class="report-section">
-              <h3 data-i18n="reportFindingsSection">AI 偵測重點</h3>
+              <h3 data-i18n="reportFindingsSection">AI 與人工標註</h3>
               <div id="previewFindings" class="report-findings-list"></div>
+            </section>
+            <section class="report-section">
+              <h3 data-i18n="reportImpressionSection">影像學印象</h3>
+              <p id="previewClinicalImpression" class="report-paragraph"></p>
             </section>
 
             </div>
@@ -315,6 +337,6 @@
   <div class="toast" id="toast"></div>
   <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
-  <script src="/static/script.js?v=20260909-backend-off-no-demo-bbox"></script>
+  <script src="/static/script.js?v=viewer-ctrl-1"></script>
 </body>
 </html>
